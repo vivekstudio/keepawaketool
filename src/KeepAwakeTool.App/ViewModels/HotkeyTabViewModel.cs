@@ -2,24 +2,40 @@ using KeepAwakeTool.Core.Config;
 
 namespace KeepAwakeTool.App.ViewModels;
 
-public sealed class HotkeyTabViewModel : ObservableObject
+public sealed class HotkeyTabViewModel : SettingsSection
 {
     private bool _enabled;
-    public bool Enabled { get => _enabled; set => SetField(ref _enabled, value); }
+    public bool Enabled { get => _enabled; set => Set(ref _enabled, value); }
 
     private string _combination = "Ctrl+Alt+P";
-    public string Combination { get => _combination; set => SetField(ref _combination, value); }
+    public string Combination { get => _combination; set => Set(ref _combination, value); }
 
     private string _validationMessage = string.Empty;
     public string ValidationMessage { get => _validationMessage; set => SetField(ref _validationMessage, value); }
 
-    public HotkeyTabViewModel(AppConfig cfg)
+    /// <summary>True while the Record button is waiting for keys; edits are not saved until it ends.</summary>
+    public bool IsRecording { get; private set; }
+
+    public void BeginRecording() => IsRecording = true;
+
+    /// <summary>Ends recording and saves whatever combination is now shown.</summary>
+    public void EndRecording()
+    {
+        IsRecording = false;
+        RaiseEdited();
+    }
+
+    public HotkeyTabViewModel(AppConfig cfg) => Load(cfg);
+
+    protected override void LoadCore(AppConfig cfg)
     {
         Enabled = cfg.Hotkey.Enabled;
         Combination = cfg.Hotkey.Combination;
     }
 
     public HotkeyConfig Build() => new() { Enabled = Enabled, Combination = Combination };
+
+    public override AppConfig ApplyTo(AppConfig current) => current with { Hotkey = Build() };
 
     // Maps an Avalonia KeyModifiers + Key into the "Ctrl+Alt+P" string format,
     // or returns null if the key is not a valid standalone hotkey key.

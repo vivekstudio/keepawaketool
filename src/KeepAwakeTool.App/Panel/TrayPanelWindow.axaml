@@ -1,0 +1,217 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:p="using:KeepAwakeTool.App.Panel"
+        x:Class="KeepAwakeTool.App.Panel.TrayPanelWindow"
+        x:DataType="p:TrayPanelViewModel"
+        Title="KeepAwake"
+        Width="384"
+        SizeToContent="Height"
+        CanResize="False"
+        ShowInTaskbar="False"
+        Topmost="True"
+        WindowDecorations="None"
+        TransparencyLevelHint="Transparent"
+        Background="Transparent">
+
+    <Window.Styles>
+        <!-- Mode segmented control -->
+        <Style Selector="Button.segment">
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderThickness" Value="0"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Foreground" Value="{DynamicResource KaText}"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.segment:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource KaHover}"/>
+            <Setter Property="Foreground" Value="{DynamicResource KaText}"/>
+        </Style>
+        <Style Selector="Button.segment.selected">
+            <Setter Property="Background" Value="{DynamicResource KaSegmentSelected}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="Button.segment.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource KaSegmentSelected}"/>
+        </Style>
+
+        <!-- Quick-timer chips -->
+        <Style Selector="Button.chip">
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="Background" Value="{DynamicResource KaCardBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource KaChipBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="FontWeight" Value="Medium"/>
+            <Setter Property="Foreground" Value="{DynamicResource KaText}"/>
+            <Setter Property="HorizontalAlignment" Value="Stretch"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+        <Style Selector="Button.chip.selected">
+            <Setter Property="Background" Value="{DynamicResource KaAccentSoftBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource KaAccent}"/>
+            <Setter Property="Foreground" Value="{DynamicResource KaAccentSoftFg}"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="Button.chip.selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource KaAccentSoftBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource KaAccent}"/>
+            <Setter Property="Foreground" Value="{DynamicResource KaAccentSoftFg}"/>
+        </Style>
+
+        <!-- Countdown ring -->
+        <Style Selector="Arc.ring">
+            <Setter Property="Stroke" Value="{DynamicResource KaAccent}"/>
+        </Style>
+        <Style Selector="Arc.ring.powersave">
+            <Setter Property="Stroke" Value="{DynamicResource KaDanger}"/>
+        </Style>
+
+        <Style Selector="Border.card">
+            <Setter Property="Background" Value="{DynamicResource KaCardBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource KaCardBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="10"/>
+        </Style>
+    </Window.Styles>
+
+    <!-- The transparent margin leaves room for the drop shadow. -->
+    <Border Margin="12"
+            Background="{DynamicResource KaPanelBg}"
+            BorderBrush="{DynamicResource KaPanelBorder}"
+            BorderThickness="1"
+            CornerRadius="12"
+            BoxShadow="0 8 24 0 #33000000"
+            Padding="20">
+        <StackPanel Spacing="16">
+
+            <!-- Header -->
+            <Grid ColumnDefinitions="Auto,*,Auto,Auto" ColumnSpacing="12">
+                <Image Grid.Column="0" Width="36" Height="36" Source="avares://KeepAwakeTool/Assets/app-icon.png"/>
+                <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                    <TextBlock Text="KeepAwake" FontSize="15" FontWeight="SemiBold" Foreground="{DynamicResource KaText}"/>
+                    <TextBlock Text="{Binding View.Subtitle}" FontSize="12" Foreground="{DynamicResource KaTextSecondary}" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+                <Border Grid.Column="2" Classes="pill"
+                        Classes.running="{Binding View.IsRunning}"
+                        Classes.paused="{Binding View.IsPaused}"
+                        Classes.stopped="{Binding View.IsStopped}"
+                        Classes.powersave="{Binding View.IsPowerSave}">
+                    <TextBlock Text="{Binding View.StatusLabel}"/>
+                </Border>
+                <Button Grid.Column="3" Classes="plain" Width="36" Height="36" Padding="0"
+                        ToolTip.Tip="Open Settings"
+                        AutomationProperties.Name="Open Settings"
+                        Command="{Binding OpenSettingsCommand}">
+                    <Viewbox Width="18" Height="18">
+                        <Canvas Width="24" Height="24">
+                            <Path Classes="icon" StrokeThickness="1.8"
+                                  Data="M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M16 4a2 2 0 1 1 0 4a2 2 0 1 1 0 -4M10 10a2 2 0 1 1 0 4a2 2 0 1 1 0 -4M18 16a2 2 0 1 1 0 4a2 2 0 1 1 0 -4"/>
+                        </Canvas>
+                    </Viewbox>
+                </Button>
+            </Grid>
+
+            <!-- Blocked-nudge warning -->
+            <Border IsVisible="{Binding View.HasWarning}"
+                    Background="{DynamicResource KaWarnBg}"
+                    BorderBrush="{DynamicResource KaWarnBorder}"
+                    BorderThickness="1" CornerRadius="10" Padding="14,12">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                    <Viewbox Width="18" Height="18" VerticalAlignment="Top" Margin="0,1,0,0">
+                        <Canvas Width="24" Height="24">
+                            <Path Stroke="{DynamicResource KaWarnIcon}" StrokeThickness="2" StrokeLineCap="Round" StrokeJoin="Round"
+                                  Data="M12 3L22 21H2Z M12 10v5 M12 18h0.01"/>
+                        </Canvas>
+                    </Viewbox>
+                    <StackPanel Grid.Column="1" Spacing="4">
+                        <TextBlock Text="{Binding View.WarningTitle}" FontSize="13" FontWeight="SemiBold"
+                                   Foreground="{DynamicResource KaWarnTitle}" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding View.WarningBody}" FontSize="12" LineHeight="17"
+                                   Foreground="{DynamicResource KaWarnText}" TextWrapping="Wrap"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- Countdown ring -->
+            <Border Classes="card" Padding="18">
+                <Grid ColumnDefinitions="Auto,*" ColumnSpacing="18">
+                    <Panel Width="112" Height="112">
+                        <Ellipse Stroke="{DynamicResource KaTrack}" StrokeThickness="9"/>
+                        <Arc Classes="ring" Classes.powersave="{Binding View.IsPowerSave}"
+                             StrokeThickness="9" StrokeLineCap="Round"
+                             StartAngle="-90" SweepAngle="{Binding View.RingSweep}"/>
+                        <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center" Spacing="2">
+                            <TextBlock Text="{Binding View.RingBig}" FontSize="22" FontWeight="SemiBold"
+                                       HorizontalAlignment="Center" Foreground="{DynamicResource KaText}"/>
+                            <TextBlock Text="{Binding View.RingUnit}" IsVisible="{Binding View.HasRingUnit}"
+                                       FontSize="11" HorizontalAlignment="Center" Foreground="{DynamicResource KaTextSecondary}"/>
+                        </StackPanel>
+                    </Panel>
+                    <StackPanel Grid.Column="1" Spacing="6" VerticalAlignment="Center">
+                        <TextBlock Text="{Binding View.RingTitle}" Classes="title" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding View.Presence}" FontSize="13" LineHeight="18" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource KaTextSecondary}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+
+            <!-- On/off switch -->
+            <Border Classes="card" Padding="16,12">
+                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                    <StackPanel Spacing="2" VerticalAlignment="Center">
+                        <TextBlock Text="Keep awake" Classes="title"/>
+                        <TextBlock Text="{Binding View.HotkeyHint}" FontSize="12" Foreground="{DynamicResource KaTextSecondary}"/>
+                    </StackPanel>
+                    <ToggleSwitch Grid.Column="1" IsChecked="{Binding IsOn}" OnContent="" OffContent=""
+                                  AutomationProperties.Name="Keep awake" MinWidth="0" VerticalAlignment="Center"/>
+                </Grid>
+            </Border>
+
+            <!-- Mode -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="Mode" Classes="label"/>
+                <Border Background="{DynamicResource KaSegmentBg}" CornerRadius="8" Padding="4">
+                    <UniformGrid Columns="3" ColumnSpacing="4">
+                        <Button Classes="segment" Classes.selected="{Binding View.IsStayActive}"
+                                Content="Stay active" Command="{Binding SelectModeCommand}" CommandParameter="StayActive"/>
+                        <Button Classes="segment" Classes.selected="{Binding View.IsScreenOff}"
+                                Content="Screen off" Command="{Binding SelectModeCommand}" CommandParameter="ScreenOff"/>
+                        <Button Classes="segment" Classes.selected="{Binding View.IsPowerSaveMode}"
+                                Content="Power-save" Command="{Binding SelectModeCommand}" CommandParameter="PowerSave"/>
+                    </UniformGrid>
+                </Border>
+                <TextBlock Text="{Binding View.ModeHelp}" Classes="caption"/>
+            </StackPanel>
+
+            <!-- Quick timers -->
+            <StackPanel Spacing="8">
+                <TextBlock Text="Keep awake for" Classes="label"/>
+                <UniformGrid Columns="2" ColumnSpacing="8" RowSpacing="8">
+                    <Button Classes="chip" Classes.selected="{Binding View.Is30Min}"
+                            Content="30 min" Command="{Binding PickTimerCommand}" CommandParameter="ThirtyMinutes"/>
+                    <Button Classes="chip" Classes.selected="{Binding View.Is1Hour}"
+                            Content="1 hour" Command="{Binding PickTimerCommand}" CommandParameter="OneHour"/>
+                    <Button Classes="chip" Classes.selected="{Binding View.IsUntil5}"
+                            IsEnabled="{Binding View.UntilFivePmAvailable}"
+                            Content="Until 5 PM" Command="{Binding PickTimerCommand}" CommandParameter="UntilFivePm"/>
+                    <Button Classes="chip" Classes.selected="{Binding View.IsNoLimit}"
+                            Content="No limit" Command="{Binding PickTimerCommand}" CommandParameter="NoLimit"/>
+                </UniformGrid>
+            </StackPanel>
+
+            <!-- Footer -->
+            <Border BorderBrush="{DynamicResource KaDivider}" BorderThickness="0,1,0,0" Padding="0,12,0,0" Margin="-4,0">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Button Classes="link" Content="Open Settings" Command="{Binding OpenSettingsCommand}"/>
+                    <Button Grid.Column="2" Classes="plain" Content="Quit" Command="{Binding QuitCommand}"/>
+                </Grid>
+            </Border>
+        </StackPanel>
+    </Border>
+</Window>

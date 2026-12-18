@@ -1,0 +1,125 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- Text -->
+    <Style Selector="TextBlock.title">
+        <Setter Property="FontSize" Value="14"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="{DynamicResource KaText}"/>
+    </Style>
+    <Style Selector="TextBlock.caption">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="LineHeight" Value="17"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+        <Setter Property="Foreground" Value="{DynamicResource KaTextSecondary}"/>
+    </Style>
+    <Style Selector="TextBlock.label">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="{DynamicResource KaTextLabel}"/>
+    </Style>
+    <Style Selector="TextBlock.pageTitle">
+        <Setter Property="FontSize" Value="28"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="{DynamicResource KaText}"/>
+    </Style>
+
+    <!-- Settings section card -->
+    <Style Selector="Border.section">
+        <Setter Property="Background" Value="{DynamicResource KaSectionBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource KaCardBorder}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="Padding" Value="20,16"/>
+    </Style>
+
+    <!-- Selectable option card around a RadioButton -->
+    <Style Selector="Border.option">
+        <Setter Property="Background" Value="{DynamicResource KaCardBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource KaOptionBorder}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="Padding" Value="12,10"/>
+    </Style>
+    <Style Selector="Border.option.selected">
+        <Setter Property="Background" Value="{DynamicResource KaOptionSelectedBg}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource KaAccent}"/>
+    </Style>
+
+    <!-- Link-style button -->
+    <Style Selector="Button.link">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Foreground" Value="{DynamicResource KaAccentText}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Padding" Value="8,4"/>
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Button.link:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource KaHover}"/>
+        <Setter Property="Foreground" Value="{DynamicResource KaAccentText}"/>
+    </Style>
+    <Style Selector="Button.plain">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Foreground" Value="{DynamicResource KaText}"/>
+        <Setter Property="Padding" Value="8,4"/>
+    </Style>
+    <Style Selector="Button.plain:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource KaHover}"/>
+        <Setter Property="Foreground" Value="{DynamicResource KaText}"/>
+    </Style>
+
+    <!-- Primary (accent) button -->
+    <Style Selector="Button.primary">
+        <Setter Property="Background" Value="{DynamicResource KaAccent}"/>
+        <Setter Property="Foreground" Value="{DynamicResource KaOnAccent}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource KaAccent}"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="Padding" Value="18,8"/>
+    </Style>
+    <Style Selector="Button.primary:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource KaAccent}"/>
+        <Setter Property="Foreground" Value="{DynamicResource KaOnAccent}"/>
+        <Setter Property="Opacity" Value="0.9"/>
+    </Style>
+
+    <!-- Status pill -->
+    <Style Selector="Border.pill">
+        <Setter Property="CornerRadius" Value="999"/>
+        <Setter Property="Padding" Value="10,4"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Border.pill > TextBlock">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+    </Style>
+    <Style Selector="Border.pill.running"><Setter Property="Background" Value="{DynamicResource KaPillRunningBg}"/></Style>
+    <Style Selector="Border.pill.running > TextBlock"><Setter Property="Foreground" Value="{DynamicResource KaPillRunningFg}"/></Style>
+    <Style Selector="Border.pill.paused"><Setter Property="Background" Value="{DynamicResource KaPillPausedBg}"/></Style>
+    <Style Selector="Border.pill.paused > TextBlock"><Setter Property="Foreground" Value="{DynamicResource KaPillPausedFg}"/></Style>
+    <Style Selector="Border.pill.stopped"><Setter Property="Background" Value="{DynamicResource KaPillStoppedBg}"/></Style>
+    <Style Selector="Border.pill.stopped > TextBlock"><Setter Property="Foreground" Value="{DynamicResource KaPillStoppedFg}"/></Style>
+    <Style Selector="Border.pill.powersave"><Setter Property="Background" Value="{DynamicResource KaPillPowerSaveBg}"/></Style>
+    <Style Selector="Border.pill.powersave > TextBlock"><Setter Property="Foreground" Value="{DynamicResource KaPillPowerSaveFg}"/></Style>
+
+    <!-- Status dot (Settings header) -->
+    <Style Selector="Ellipse.dot.running"><Setter Property="Fill" Value="{DynamicResource KaDotRunning}"/></Style>
+    <Style Selector="Ellipse.dot.paused"><Setter Property="Fill" Value="{DynamicResource KaDotPaused}"/></Style>
+    <Style Selector="Ellipse.dot.stopped"><Setter Property="Fill" Value="{DynamicResource KaDotStopped}"/></Style>
+    <Style Selector="Ellipse.dot.powersave"><Setter Property="Fill" Value="{DynamicResource KaDotPowerSave}"/></Style>
+    <Style Selector="Border.dotHalo"><Setter Property="CornerRadius" Value="7"/></Style>
+    <Style Selector="Border.dotHalo.running"><Setter Property="Background" Value="{DynamicResource KaPillRunningBg}"/></Style>
+    <Style Selector="Border.dotHalo.paused"><Setter Property="Background" Value="{DynamicResource KaPillPausedBg}"/></Style>
+    <Style Selector="Border.dotHalo.stopped"><Setter Property="Background" Value="{DynamicResource KaPillStoppedBg}"/></Style>
+    <Style Selector="Border.dotHalo.powersave"><Setter Property="Background" Value="{DynamicResource KaPillPowerSaveBg}"/></Style>
+
+    <!-- Line icons drawn from the design's 24x24 strokes -->
+    <Style Selector="Path.icon">
+        <Setter Property="Stroke" Value="{DynamicResource KaText}"/>
+        <Setter Property="StrokeThickness" Value="1.7"/>
+        <Setter Property="StrokeLineCap" Value="Round"/>
+        <Setter Property="StrokeJoin" Value="Round"/>
+    </Style>
+</Styles>

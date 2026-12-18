@@ -63,6 +63,7 @@ public partial class HotkeyTab : UserControl
             _recordButton.Content = "Press keys…";
 
         vm.ValidationMessage = string.Empty;
+        vm.BeginRecording();
 
         // Grab focus so keyboard events reach this control.
         _recordButton?.Focus();
@@ -155,6 +156,7 @@ public partial class HotkeyTab : UserControl
 
         _pendingChord   = null;
         _pendingMainKey = Key.None;
+        vm.EndRecording();
     }
 
     private HotkeyTabViewModel? HotkeyVm()

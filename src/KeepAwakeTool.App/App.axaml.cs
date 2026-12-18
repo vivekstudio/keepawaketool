@@ -41,13 +41,22 @@ public partial class App : Application
 
             var configProvider = Services.GetRequiredService<Func<AppConfig>>();
             var power = Services.GetRequiredService<PowerModeController>();
-            power.Start(configProvider().Power);
+            var scheduler = Services.GetRequiredService<Scheduler>();
+            var conditions = Services.GetRequiredService<KeepAwakeTool.Platform.Win.WindowsSystemConditions>();
 
+            // Hold or release the system-awake request whenever the state changes. Execution state
+            // is per thread, so this always runs on the UI thread.
+            scheduler.StateChanged += (_, _) => Dispatcher.UIThread.Post(SyncPowerHold);
+
+            var firstRun = !configProvider().Ui.FirstRunCompleted;
             Tray = new TrayIconController(Services);
-            Tray.Initialize();
+            Tray.Initialize(startKeepingAwake: !firstRun);
             ApplyTheme(configProvider());
+            SyncPowerHold();
 
-            if (!configProvider().Startup.StartMinimizedToTray)
+            if (firstRun)
+                Tray.ShowFirstRun();
+            else if (!configProvider().Startup.StartMinimizedToTray)
                 Tray.ShowSettings();
 
             _pump = Services.GetRequiredService<EnginePump>();
@@ -63,6 +72,7 @@ public partial class App : Application
             });
 
             Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerModeChanged;
+            Microsoft.Win32.SystemEvents.SessionSwitch += OnSessionSwitch;
 
             ApplyAutostart(configProvider());
             ApplyHotkey(configProvider());
@@ -80,6 +90,20 @@ public partial class App : Application
                 }
             };
 
+            scheduler.TimerExpired += (_, _) =>
+                toasts.Show("Your timer finished, so KeepAwake has stopped. Your PC can sleep as usual.");
+
+            // Log blocked nudges once per run of failures, not on every tick.
+            var engine = Services.GetRequiredService<KeepAwakeTool.Core.Activity.ActivityEngine>();
+            var blockedLogged = false;
+            engine.InjectionBlocked += () =>
+            {
+                if (blockedLogged) return;
+                blockedLogged = true;
+                _log?.Log("WARN", "Windows refused a simulated input (lock screen or an elevated window may have focus)");
+            };
+            engine.Injected += () => blockedLogged = false;
+
             // Corrupt config — startup (LastCorruptBackupPath set before UI existed).
             if (store.LastCorruptBackupPath is { } startupBackup)
                 toasts.Show($"config.json was unreadable and has been reset to defaults. A backup was saved as: {System.IO.Path.GetFileName(startupBackup)}");
@@ -92,6 +116,8 @@ public partial class App : Application
             {
                 _log?.Log("INFO", "Shutting down");
                 Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+                Microsoft.Win32.SystemEvents.SessionSwitch -= OnSessionSwitch;
+                Tray?.Shutdown();
                 _pump?.Dispose();
                 power.Stop();
                 (Services.GetRequiredService<IGlobalHotkeyService>() as IDisposable)?.Dispose();
@@ -145,6 +171,28 @@ public partial class App : Application
         {
             _log?.Log("ERROR", $"Invalid hotkey combo '{cfg.Hotkey.Combination}'");
         }
+    }
+
+    private void SyncPowerHold()
+    {
+        var power = Services.GetRequiredService<PowerModeController>();
+        if (Services.GetRequiredService<Scheduler>().ShouldHoldSystemAwake)
+            power.Start(Services.GetRequiredService<Func<AppConfig>>()().Power);
+        else
+            power.Stop();
+    }
+
+    private void OnSessionSwitch(object? sender, Microsoft.Win32.SessionSwitchEventArgs e)
+    {
+        bool? locked = e.Reason switch
+        {
+            Microsoft.Win32.SessionSwitchReason.SessionLock => true,
+            Microsoft.Win32.SessionSwitchReason.SessionUnlock => false,
+            _ => null
+        };
+        if (locked is null) return;
+        Services.GetRequiredService<KeepAwakeTool.Platform.Win.WindowsSystemConditions>().SetSessionLocked(locked.Value);
+        _log?.Log("INFO", locked.Value ? "Session locked" : "Session unlocked");
     }
 
     private void OnPowerModeChanged(object? sender, Microsoft.Win32.PowerModeChangedEventArgs e)

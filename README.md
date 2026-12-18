@@ -18,30 +18,47 @@ Requires Windows 10 or 11 (x64). A macOS version is in progress on the `feature/
 
 ## How it works
 
-The app watches how long you have been idle. When you have been idle for the chosen interval
+The app watches how long you have been idle. When you have been idle for the chosen time
 (60 seconds by default), it sends a tiny synthetic input, which resets the system idle timer,
-then repeats every interval while you stay away. Any real mouse or keyboard input restarts the
-countdown, so it never gets in your way while you work.
+then repeats while you stay away. Any real mouse or keyboard input restarts the countdown,
+so it never gets in your way while you work.
 
 | Mode | What happens | Screen |
 |---|---|---|
-| Normal (default) | Input is simulated after each idle interval; the PC stays awake | Follows your Windows sleep settings |
-| Force display off (S1) | Same as Normal, then the screen is turned off right after each nudge | Brief blink, otherwise off |
-| Power-Save Mode (S3) | No simulated input; only keeps the PC from sleeping | Sleeps normally; presence apps will show Away |
+| Stay active (default) | Input is simulated after each idle interval; the PC stays awake | Follows your Windows sleep settings |
+| Screen off | Same as Stay active, then the screen is turned off right after each nudge | Brief blink, otherwise off |
+| Power-save | No simulated input; only keeps the PC from sleeping | Presence apps will show Away |
 
 ## Using it
 
-- **Tray icon colour:** green = running, yellow = paused, red = Power-Save Mode, grey = stopped.
-- **Hover** the icon to see the countdown to the next keep-alive.
-- **Left-click** opens Settings. **Right-click** gives Pause/Resume, the S1 and S3 toggles, Settings and Quit.
+**Click the eye in the tray** to open the quick panel:
 
-Settings has five tabs:
+- A ring counts down to the next nudge, or shows the time left on a timer.
+- **Keep awake** switch turns it on and off.
+- **Mode** switches between Stay active, Screen off and Power-save.
+- **Keep awake for** 30 min, 1 hour, until 5 PM or with no limit. When a timer ends,
+  KeepAwake stops by itself and your PC can sleep as usual.
+- A yellow banner appears if Windows refused a nudge (for example on the lock screen or
+  when an admin app has focus). KeepAwake keeps trying.
 
-- **General:** idle interval (10–240 s), start with Windows, start minimised, theme.
-- **Activity:** invisible nudge or a visible 1–10 px jiggle; optional F13/F14/F15 key every Nth time.
-- **Power:** the S1 and S3 toggles.
-- **Schedule:** only keep awake during working hours on chosen days.
+**Right-click** the icon for Open, Turn on/off, Pause, Settings and Quit.
+The icon is an eye: open and green when running, with pause bars when paused, with a
+lightning bolt in Power-save and closed when stopped. It picks light or dark colours to
+match your taskbar.
+
+Settings has a side menu, and every change is saved straight away:
+
+- **General:** start with Windows, start hidden in the tray, theme, flash the icon on each nudge.
+- **Activity:** idle time before a nudge (10 s to 4 min), invisible nudge or a 1–10 px jiggle,
+  an optional F13/F14/F15 key press (off by default), pause while the PC is locked (off by
+  default), and pause on low battery (on by default, below 20%).
+- **Power:** the three modes.
+- **Schedule:** only nudge during working hours on chosen days.
 - **Hotkey:** record a global shortcut (for example Ctrl+Alt+P) to pause and resume.
+- **About:** version, log and settings folders, and the welcome screen.
+
+The first time it starts, KeepAwake shows a short welcome screen to pick a mode and whether
+to start with Windows.
 
 Settings are saved to `%AppData%\KeepAwakeTool\config.json` and logs to `%AppData%\KeepAwakeTool\logs`.
 
@@ -59,7 +76,8 @@ dotnet test  -c Release -- xUnit.ParallelizeTestCollections=false
 dotnet publish src/KeepAwakeTool.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o publish
 ```
 
-`docs/manual-smoke.md` is the manual test checklist, and
+`docs/manual-smoke.md` is the manual test checklist, `tools/make_icons.py` redraws the icons
+(needs Python with Pillow), and
 `docs/superpowers/specs/2026-05-14-keepawaketool-design.md` is the design spec.
 
 ## Releases

@@ -105,6 +105,11 @@ public sealed class ConfigurationStore
         File.WriteAllText(tmp, JsonSerializer.Serialize(config, JsonOptions));
         if (File.Exists(_path)) File.Replace(tmp, _path, destinationBackupFileName: null);
         else File.Move(tmp, _path);
+
+        // Tell listeners straight away rather than waiting for the file watcher, so the app's
+        // config snapshot is current as soon as Save returns. The watcher may report it again;
+        // listeners treat a repeat of the same config as no change.
+        try { Changed?.Invoke(this, ConfigClamping.Sanitize(config)); } catch { /* best effort */ }
     }
 
     private void QuarantineCorrupt()
