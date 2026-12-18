@@ -15,7 +15,7 @@ project. Everything you need is in the repo: this file, `CLAUDE.md`, and the des
    ```
    git clone https://github.com/vivekstudio/keepawaketool.git
    cd keepawaketool
-   git checkout feature/v1-implementation
+   git checkout feature/v2-macos   # v1 is merged to main; v2 work lives here
    ```
 2. **Set the git identity locally (required — owner has multiple GitHub accounts):**
    ```

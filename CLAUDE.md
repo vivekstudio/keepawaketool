@@ -72,8 +72,11 @@ collections / isolating that test is the one open pre-PR/CI cleanup item.
 
 ## Git
 
-- Remote: `https://github.com/vivekstudio/keepawaketool.git` (**private**). Working branch:
-  `feature/v1-implementation`.
+- Remote: `https://github.com/vivekstudio/keepawaketool.git` (**public** — keep secrets and
+  personal data out of commits, PRs and docs). All changes go to `main` through pull requests;
+  v1 is on `main`, v2 (macOS) work is on `feature/v2-macos`.
+- Releases are built only from `main`: push a `v*` tag on a `main` commit and the Release
+  workflow (`.github/workflows/release.yml`) publishes `KeepAwakeTool-win-x64.zip`.
 - **Identity (set LOCALLY on every clone — never `--global`):**
   `git config user.name "vivekstudio"` and `git config user.email "vkc9191@gmail.com"`.
   The owner has multiple GitHub accounts; this repo must commit as `vivekstudio`.
