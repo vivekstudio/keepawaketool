@@ -1,0 +1,55 @@
+name: Release
+
+# Publishes a GitHub release when a version tag (v*) is pushed.
+# Releases are built only from main: the tagged commit must be on main.
+on:
+  push:
+    tags: ['v*']
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Check the tag is on main
+        shell: bash
+        run: |
+          git fetch origin main
+          if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
+            echo "::error::Tag $GITHUB_REF_NAME is not on main. Releases are built only from main."
+            exit 1
+          fi
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - run: dotnet restore
+      - run: dotnet build --no-restore -c Release
+      # Same filter as CI: the one OS FileSystemWatcher timing test is nondeterministic on runners.
+      - run: dotnet test --no-build -c Release --filter "Category!=Timing" -- xUnit.ParallelizeTestCollections=false
+
+      - name: Publish win-x64
+        shell: bash
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          dotnet publish src/KeepAwakeTool.App -c Release -r win-x64 --self-contained \
+            -p:PublishSingleFile=true -p:Version="$VERSION" -o publish/
+
+      - name: Zip
+        shell: pwsh
+        run: Compress-Archive -Path publish/* -DestinationPath KeepAwakeTool-win-x64.zip
+
+      - name: Create GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" KeepAwakeTool-win-x64.zip \
+            --title "KeepAwakeTool $GITHUB_REF_NAME" --generate-notes --verify-tag
