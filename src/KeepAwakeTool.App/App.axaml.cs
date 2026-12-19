@@ -42,7 +42,6 @@ public partial class App : Application
             var configProvider = Services.GetRequiredService<Func<AppConfig>>();
             var power = Services.GetRequiredService<PowerModeController>();
             var scheduler = Services.GetRequiredService<Scheduler>();
-            var conditions = Services.GetRequiredService<KeepAwakeTool.Platform.Win.WindowsSystemConditions>();
 
             // Hold or release the system-awake request whenever the state changes. Execution state
             // is per thread, so this always runs on the UI thread.
@@ -63,6 +62,9 @@ public partial class App : Application
             _pump.Start();
             _log.Log("INFO", "Engine pump started");
 
+            Services.GetRequiredService<KeepAwakeTool.Core.Platform.IInputPermissionPrompt>()
+                .RequestInitialGrantIfNeeded();
+
             var store = Services.GetRequiredService<KeepAwakeTool.Core.Config.ConfigurationStore>();
             store.Changed += (_, cfg) => Avalonia.Threading.Dispatcher.UIThread.Post(() =>
             {
@@ -71,8 +73,13 @@ public partial class App : Application
                 ApplyTheme(cfg);
             });
 
-            Microsoft.Win32.SystemEvents.PowerModeChanged += OnPowerModeChanged;
+            var powerEvents = Services.GetRequiredService<KeepAwakeTool.Core.Platform.ISystemPowerEvents>();
+            powerEvents.Resumed += OnSystemResumed;
+            powerEvents.Start();
+#if WINDOWS
+            // Windows pushes lock/unlock; macOS reads it on demand in MacSystemConditions.
             Microsoft.Win32.SystemEvents.SessionSwitch += OnSessionSwitch;
+#endif
 
             ApplyAutostart(configProvider());
             ApplyHotkey(configProvider());
@@ -91,7 +98,7 @@ public partial class App : Application
             };
 
             scheduler.TimerExpired += (_, _) =>
-                toasts.Show("Your timer finished, so KeepAwake has stopped. Your PC can sleep as usual.");
+                toasts.Show("Your timer finished, so KeepAwake has stopped. Your computer can sleep as usual.");
 
             // Log blocked nudges once per run of failures, not on every tick.
             var engine = Services.GetRequiredService<KeepAwakeTool.Core.Activity.ActivityEngine>();
@@ -100,7 +107,7 @@ public partial class App : Application
             {
                 if (blockedLogged) return;
                 blockedLogged = true;
-                _log?.Log("WARN", "Windows refused a simulated input (lock screen or an elevated window may have focus)");
+                _log?.Log("WARN", "The system refused a simulated input (lock screen, an elevated window or a missing permission may be the cause)");
             };
             engine.Injected += () => blockedLogged = false;
 
@@ -115,8 +122,12 @@ public partial class App : Application
             desktop.Exit += (_, _) =>
             {
                 _log?.Log("INFO", "Shutting down");
-                Microsoft.Win32.SystemEvents.PowerModeChanged -= OnPowerModeChanged;
+#if WINDOWS
                 Microsoft.Win32.SystemEvents.SessionSwitch -= OnSessionSwitch;
+#endif
+                powerEvents.Resumed -= OnSystemResumed;
+                powerEvents.Stop();
+                powerEvents.Dispose();
                 Tray?.Shutdown();
                 _pump?.Dispose();
                 power.Stop();
@@ -182,6 +193,7 @@ public partial class App : Application
             power.Stop();
     }
 
+#if WINDOWS
     private void OnSessionSwitch(object? sender, Microsoft.Win32.SessionSwitchEventArgs e)
     {
         bool? locked = e.Reason switch
@@ -194,15 +206,13 @@ public partial class App : Application
         Services.GetRequiredService<KeepAwakeTool.Platform.Win.WindowsSystemConditions>().SetSessionLocked(locked.Value);
         _log?.Log("INFO", locked.Value ? "Session locked" : "Session unlocked");
     }
+#endif
 
-    private void OnPowerModeChanged(object? sender, Microsoft.Win32.PowerModeChangedEventArgs e)
+    private void OnSystemResumed()
     {
-        if (e.Mode == Microsoft.Win32.PowerModes.Resume)
+        Avalonia.Threading.Dispatcher.UIThread.Post(() =>
         {
-            Avalonia.Threading.Dispatcher.UIThread.Post(() =>
-            {
-                Services.GetRequiredService<Core.Power.PowerModeController>().Rearm();
-            });
-        }
+            Services.GetRequiredService<Core.Power.PowerModeController>().Rearm();
+        });
     }
 }

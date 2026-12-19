@@ -18,7 +18,8 @@ public sealed record PanelInputs(
     DateTimeOffset? StopAt,
     DateTimeOffset? LastBlockedAt,
     bool WithinWorkingHours,
-    BatteryReading Battery);
+    BatteryReading Battery,
+    bool CanInjectInput = true);
 
 public enum StatusKind { Stopped, Running, Paused, PowerSave }
 
@@ -82,9 +83,18 @@ public sealed record PanelView
                 ? $"Pause from anywhere: {cfg.Hotkey.Combination}"
                 : "Tip: set a pause hotkey in Settings",
             HasWarning = i.LastBlockedAt is not null && i.State == EngineState.Running,
-            WarningTitle = i.LastBlockedAt is { } at ? $"Windows blocked a nudge at {DisplayFormat.Clock(at)}" : "",
+            WarningTitle = i.LastBlockedAt is { } at ? $"{PlatformText.OsName} blocked a nudge at {DisplayFormat.Clock(at)}" : "",
             WarningBody = "This can happen on the lock screen or when an admin app has focus. KeepAwake keeps trying."
         };
+        if (!i.CanInjectInput && i.State != EngineState.Stopped && mode != KeepAwakeMode.PowerSave)
+        {
+            view = view with
+            {
+                HasWarning = true,
+                WarningTitle = "KeepAwake needs Accessibility permission",
+                WarningBody = $"Turn on KeepAwake in {PlatformText.AccessibilityPath} so it can send nudges. Sleep is still blocked meanwhile."
+            };
+        }
 
         string running = timerActive
             ? $"Stops at {DisplayFormat.Clock(i.StopAt!.Value.ToOffset(i.LocalNow.Offset))}"
@@ -97,7 +107,7 @@ public sealed record PanelView
                 {
                     Status = StatusKind.Stopped, StatusLabel = "Stopped", Subtitle = "Turned off by you",
                     RingFraction = 0, RingBig = "Off", RingTitle = "Not keeping awake",
-                    Presence = "Your PC can sleep and Teams may show you as Away."
+                    Presence = $"Your {PlatformText.Device} can sleep and Teams may show you as Away."
                 };
 
             case EngineState.Paused:
@@ -109,19 +119,19 @@ public sealed record PanelView
                         Subtitle = $"Paused on low battery{BatterySuffix(i.Battery)}",
                         RingBig = i.Battery.Percent is int p ? $"{p}%" : "Low",
                         RingTitle = "Low battery",
-                        Presence = "Your PC can sleep to save battery. KeepAwake resumes when you plug in."
+                        Presence = $"Your {PlatformText.Device} can sleep to save battery. KeepAwake resumes when you plug in."
                     },
                     PauseReason.Locked => view with
                     {
-                        Subtitle = "Paused while your PC is locked",
+                        Subtitle = $"Paused while your {PlatformText.Device} is locked",
                         RingBig = "Locked",
-                        Presence = "Nudges start again when you unlock your PC."
+                        Presence = $"Nudges start again when you unlock your {PlatformText.Device}."
                     },
                     _ => view with
                     {
                         Subtitle = "Paused by you",
                         RingBig = "Paused",
-                        Presence = "Your PC stays awake, but Teams may show you as Away until you resume."
+                        Presence = $"Your {PlatformText.Device} stays awake, but Teams may show you as Away until you resume."
                     }
                 };
 
@@ -132,7 +142,7 @@ public sealed record PanelView
                     : view with
                     {
                         RingFraction = 1, RingBig = "On", RingTitle = "Sleep blocked",
-                        Presence = "No input is sent, so Teams will show Away. Your PC won\u2019t sleep."
+                        Presence = $"No input is sent, so Teams will show Away. Your {PlatformText.Device} won\u2019t sleep."
                     };
 
             default:
@@ -179,7 +189,7 @@ public sealed record PanelView
             RingBig = big,
             RingUnit = unit,
             RingTitle = $"Awake until {DisplayFormat.Clock(stopAt.ToOffset(i.LocalNow.Offset))}",
-            Presence = "Then it stops by itself and your PC can sleep as usual."
+            Presence = $"Then it stops by itself and your {PlatformText.Device} can sleep as usual."
         };
     }
 

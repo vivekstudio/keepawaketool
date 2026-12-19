@@ -118,6 +118,22 @@ public sealed class SettingsViewModel : ObservableObject
             : view.Subtitle;
     }
 
+    // ---- macOS Accessibility ----
+
+    private bool _needsAccessibility;
+    /// <summary>True on macOS until KeepAwake is allowed under Accessibility.</summary>
+    public bool NeedsAccessibility { get => _needsAccessibility; set => SetField(ref _needsAccessibility, value); }
+
+    public string AccessibilityHelp { get; } =
+        $"KeepAwake can't send nudges until you turn it on in {Panel.PlatformText.AccessibilityPath}. Sleep is still blocked meanwhile.";
+
+    // ---- Words that differ by platform ----
+
+    public string StartWithOsTitle { get; } = Panel.PlatformText.IsMac ? "Start at login" : "Start with Windows";
+    public string StartWithOsHelp { get; } = Panel.PlatformText.IsMac
+        ? "KeepAwake opens in the menu bar when you log in."
+        : "KeepAwake opens in the tray when you sign in.";
+
     // ---- About ----
 
     public string Version { get; } =

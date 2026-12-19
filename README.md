@@ -1,6 +1,6 @@
 # KeepAwakeTool
 
-A small Windows tray app that keeps your PC awake and your status "Available" in presence-aware
+A small Windows tray and macOS menu bar app that keeps your computer awake and your status "Available" in presence-aware
 apps such as Microsoft Teams or Slack while you step away, with options to turn the screen off
 to save power.
 
@@ -9,12 +9,21 @@ to save power.
 
 ## Download
 
-1. Open the [Releases](../../releases) page and download `KeepAwakeTool-win-x64.zip` from the newest release.
-2. Unzip it and run `KeepAwakeTool.exe`. There is no installer; it is a single self-contained file.
-3. Windows SmartScreen may warn because the app is not code-signed yet. Choose **More info → Run anyway**.
-4. Pin the tray icon so it is always visible: **Settings → Personalization → Taskbar → Other system tray icons → KeepAwakeTool: On**.
+Open the [Releases](../../releases) page and pick the file for your computer from the newest release.
 
-Requires Windows 10 or 11 (x64). A macOS version is in progress on the `feature/v2-macos` branch.
+**Windows 10 or 11 (x64):** `KeepAwakeTool-win-x64.zip`
+
+1. Unzip it and run `KeepAwakeTool.exe`. There is no installer; it is a single self-contained file.
+2. Windows SmartScreen may warn because the app is not code-signed yet. Choose **More info → Run anyway**.
+3. Pin the tray icon so it is always visible: **Settings → Personalization → Taskbar → Other system tray icons → KeepAwakeTool: On**.
+
+**macOS 14 or later on Apple silicon (M1 or newer):** `KeepAwakeTool-macos-arm64.zip`
+
+1. Unzip it and drag **KeepAwake** into **Applications**.
+2. The app is not notarized by Apple yet, so the first time, right-click it and choose **Open**, then **Open** again.
+3. KeepAwake lives in the menu bar (no Dock icon). macOS asks for **Accessibility** permission, which it needs
+   to send nudges: turn KeepAwake on in **System Settings → Privacy & Security → Accessibility**.
+   After an update you may need to turn it off and on there again.
 
 ## How it works
 
@@ -73,21 +82,30 @@ Needs the .NET 10 SDK.
 ```
 dotnet build -c Release
 dotnet test  -c Release -- xUnit.ParallelizeTestCollections=false
-dotnet publish src/KeepAwakeTool.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o publish
+# Windows (the App targets both platforms, so name the framework):
+dotnet publish src/KeepAwakeTool.App -c Release -f net10.0-windows -r win-x64 --self-contained -p:PublishSingleFile=true -o publish
+# macOS, on a Mac (then packaging/macos/make-app.sh wraps it into KeepAwake.app):
+dotnet publish src/KeepAwakeTool.App -c Release -f net10.0 -r osx-arm64 --self-contained -o publish-mac
 ```
 
-`docs/manual-smoke.md` is the manual test checklist, `tools/make_icons.py` redraws the icons
+On a Mac, add `-p:EnableWindowsTargeting=true` to `dotnet build` so the Windows projects in the
+solution compile too.
+
+`docs/manual-smoke.md` and `docs/manual-smoke-macos.md` are the manual test checklists, `tools/make_icons.py` redraws the icons
 (needs Python with Pillow), and
 `docs/superpowers/specs/2026-05-14-keepawaketool-design.md` is the design spec.
 
 ## Releases
 
-Releases are built only from `main`. To publish one, tag a commit that is on `main` and push the tag:
+Releases are built only from `main`. Either:
 
-```
-git tag v1.0.0 <commit-on-main>
-git push origin v1.0.0
-```
+- open **Actions → Release → Run workflow**, keep `main` selected and type the version (for example `1.0.0`), or
+- tag a commit that is on `main` and push the tag:
 
-The **Release** workflow checks the tag is on `main`, runs the tests, builds the Windows app and
-attaches `KeepAwakeTool-win-x64.zip` to a GitHub release for that tag.
+  ```
+  git tag v1.0.0 origin/main
+  git push origin v1.0.0
+  ```
+
+The **Release** workflow checks the commit is on `main`, runs the tests on Windows and macOS, and
+attaches `KeepAwakeTool-win-x64.zip` and `KeepAwakeTool-macos-arm64.zip` to a GitHub release.

@@ -2,6 +2,7 @@ using System;
 using Avalonia.Controls;
 using Avalonia.Markup.Xaml;
 using KeepAwakeTool.App.Notifications;
+using KeepAwakeTool.App.Panel;
 using KeepAwakeTool.App.Tray;
 using KeepAwakeTool.Core.Activity;
 using KeepAwakeTool.Core.Config;
@@ -26,6 +27,16 @@ public partial class FirstRunWindow : Window
     public bool PowerSave { get; set; }
     public bool StartWithWindows { get; set; } = true;
 
+    public string StayActiveHelp => $"Teams and Slack keep showing Available, and your {PlatformText.Device} won't sleep.";
+    public string PinTitle => PlatformText.IsMac ? "Find the eye in the menu bar" : "Pin the tray icon";
+    public string PinTip => PlatformText.IsMac
+        ? "KeepAwake lives in the menu bar at the top of the screen. macOS will also ask for Accessibility permission, which KeepAwake needs to send nudges."
+        : "Windows may hide new icons under the ^ arrow. Drag the eye onto the taskbar so you can see at a glance that it's on.";
+    public bool ShowTaskbarPicture => !PlatformText.IsMac;
+    public string StartLabel => PlatformText.IsMac
+        ? "Start KeepAwake when I log in to my Mac"
+        : "Start KeepAwake when I sign in to Windows";
+
     public FirstRunWindow(IServiceProvider sp, TrayIconController tray)
     {
         _sp = sp;
@@ -46,7 +57,9 @@ public partial class FirstRunWindow : Window
         {
             Finish(saveChoices: true);
             _sp.GetRequiredService<ToastService>().Show(
-                "KeepAwake is on. Click the eye in the tray to pause it or set a timer.");
+                PlatformText.IsMac
+                    ? "KeepAwake is on. Click the eye in the menu bar to pause it or set a timer."
+                    : "KeepAwake is on. Click the eye in the tray to pause it or set a timer.");
             Close();
         };
         this.FindControl<Button>("OpenSettingsButton")!.Click += (_, _) =>

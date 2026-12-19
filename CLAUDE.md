@@ -60,9 +60,9 @@ the Avalonia UI are already cross-platform and should be reused unchanged.
 dotnet build -c Release
 dotnet test  -c Release -- xUnit.ParallelizeTestCollections=false
 # Windows publish:
-dotnet publish src/KeepAwakeTool.App -c Release -r win-x64   --self-contained -p:PublishSingleFile=true -o publish
+dotnet publish src/KeepAwakeTool.App -c Release -f net10.0-windows -r win-x64 --self-contained -p:PublishSingleFile=true -o publish
 # macOS (Apple Silicon) publish (v2):
-dotnet publish src/KeepAwakeTool.App -c Release -r osx-arm64  --self-contained -p:PublishSingleFile=true -o publish
+dotnet publish src/KeepAwakeTool.App -c Release -f net10.0 -r osx-arm64 --self-contained -o publish-mac && packaging/macos/make-app.sh publish-mac 0.0.0-dev KeepAwake-mac.zip
 ```
 
 Always run tests with `-- xUnit.ParallelizeTestCollections=false`:
@@ -74,9 +74,10 @@ collections / isolating that test is the one open pre-PR/CI cleanup item.
 
 - Remote: `https://github.com/vivekstudio/keepawaketool.git` (**public** — keep secrets and
   personal data out of commits, PRs and docs). All changes go to `main` through pull requests;
-  v1 is on `main`, v2 (macOS) work is on `feature/v2-macos`.
+  both the Windows app and the macOS port (v2) are on `main`.
 - Releases are built only from `main`: push a `v*` tag on a `main` commit and the Release
-  workflow (`.github/workflows/release.yml`) publishes `KeepAwakeTool-win-x64.zip`.
+  workflow (`.github/workflows/release.yml`) publishes `KeepAwakeTool-win-x64.zip` and
+  `KeepAwakeTool-macos-arm64.zip`. It can also be run by hand from the Actions tab on `main`.
 - **Identity (set LOCALLY on every clone — never `--global`):**
   `git config user.name "vivekstudio"` and `git config user.email "vkc9191@gmail.com"`.
   The owner has multiple GitHub accounts; this repo must commit as `vivekstudio`.

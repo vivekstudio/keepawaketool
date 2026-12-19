@@ -59,7 +59,7 @@ Follow the superpowers workflow that built v1:
 - **verification-before-completion**: build + tests green and evidence before claiming done.
 - Conventional commits; small, frequent; AI co-author trailer.
 - You can actually run the macOS build on this machine — use that: publish with
-  `dotnet publish src/KeepAwakeTool.App -c Release -r osx-arm64 --self-contained -p:PublishSingleFile=true -o publish`
+  `dotnet publish src/KeepAwakeTool.App -c Release -f net10.0 -r osx-arm64 --self-contained -o publish-mac`
   and have the human smoke-test the real app (that's why v2 moved to the Mac).
 
 ## 4. Gotchas

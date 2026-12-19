@@ -157,17 +157,34 @@
             <StackPanel Margin="32,24,32,28" Spacing="16" MaxWidth="620" HorizontalAlignment="Left">
                 <TextBlock Text="{Binding PageTitle}" Classes="pageTitle"/>
 
+                <!-- macOS: Accessibility permission is missing -->
+                <Border IsVisible="{Binding NeedsAccessibility}" Background="{DynamicResource KaWarnBg}"
+                        BorderBrush="{DynamicResource KaWarnBorder}" BorderThickness="1" CornerRadius="8" Padding="14,12">
+                    <StackPanel Spacing="10">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="KeepAwake needs Accessibility permission" FontWeight="SemiBold"
+                                       Foreground="{DynamicResource KaWarnTitle}"/>
+                            <TextBlock Text="{Binding AccessibilityHelp}" TextWrapping="Wrap" FontSize="12"
+                                       Foreground="{DynamicResource KaWarnText}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Name="OpenA11yButton" Classes="primary" Content="Open System Settings"/>
+                            <Button Name="RecheckA11yButton" Classes="plain" Content="Check again"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
                 <!-- General -->
                 <StackPanel Spacing="16" IsVisible="{Binding IsGeneralPage}">
                     <Border Classes="section">
                         <StackPanel>
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="16,14">
                                 <StackPanel Spacing="2">
-                                    <TextBlock Text="Start with Windows" Classes="title"/>
-                                    <TextBlock Text="KeepAwake opens in the tray when you sign in." Classes="caption"/>
+                                    <TextBlock Text="{Binding StartWithOsTitle}" Classes="title"/>
+                                    <TextBlock Text="{Binding StartWithOsHelp}" Classes="caption"/>
                                 </StackPanel>
                                 <ToggleSwitch Grid.Column="1" IsChecked="{Binding General.AutoStartOnLogin}" OnContent="" OffContent="" MinWidth="0"
-                                              AutomationProperties.Name="Start with Windows"/>
+                                              AutomationProperties.Name="{Binding StartWithOsTitle}"/>
                             </Grid>
                             <Border Classes="rowDivider"/>
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="16,14">

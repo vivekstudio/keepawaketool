@@ -47,7 +47,7 @@
                         <TextBlock Text="Recommended"/>
                     </Border>
                     <TextBlock Text="Stay active" Classes="title"/>
-                    <TextBlock Text="Teams and Slack keep showing Available, and your PC won't sleep." Classes="caption" TextWrapping="Wrap"/>
+                    <TextBlock Text="{Binding StayActiveHelp}" Classes="caption" TextWrapping="Wrap"/>
                 </StackPanel>
             </RadioButton>
             <RadioButton Classes="mode" GroupName="firstRunMode" IsChecked="{Binding ScreenOff}">
@@ -68,11 +68,11 @@
         <Border Classes="section" Padding="16">
             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16">
                 <StackPanel Spacing="4" VerticalAlignment="Center">
-                    <TextBlock Text="Pin the tray icon" Classes="title"/>
+                    <TextBlock Text="{Binding PinTitle}" Classes="title"/>
                     <TextBlock Classes="caption" TextWrapping="Wrap"
-                               Text="Windows may hide new icons under the ^ arrow. Drag the eye onto the taskbar so you can see at a glance that it's on."/>
+                               Text="{Binding PinTip}"/>
                 </StackPanel>
-                <Border Grid.Column="1" Width="176" Height="64" CornerRadius="8" Background="{DynamicResource KaDesktopBg}" ClipToBounds="True">
+                <Border Grid.Column="1" IsVisible="{Binding ShowTaskbarPicture}" Width="176" Height="64" CornerRadius="8" Background="{DynamicResource KaDesktopBg}" ClipToBounds="True">
                     <Border VerticalAlignment="Bottom" Height="28" Background="{DynamicResource KaTaskbarBg}">
                         <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Spacing="10" Margin="0,0,12,0" VerticalAlignment="Center">
                             <TextBlock Text="^" FontSize="12" Foreground="{DynamicResource KaTextSecondary}" VerticalAlignment="Center"/>
@@ -92,7 +92,7 @@
             </Grid>
         </Border>
 
-        <CheckBox IsChecked="{Binding StartWithWindows}" Content="Start KeepAwake when I sign in to Windows"/>
+        <CheckBox IsChecked="{Binding StartWithWindows}" Content="{Binding StartLabel}"/>
 
         <Border BorderBrush="{DynamicResource KaDivider}" BorderThickness="0,1,0,0" Padding="0,16,0,0">
             <Grid ColumnDefinitions="*,Auto,Auto" ColumnSpacing="10">
