@@ -1,7 +1,8 @@
 """Draws KeepAwake's app and tray icons from the design's SVG paths.
 
 Run from the repo root:  python3 tools/make_icons.py
-Needs Pillow. Writes into src/KeepAwakeTool.App/Assets and src/KeepAwakeTool.App/Tray/Assets.
+Needs Pillow. Writes into src/KeepAwakeTool.App/Assets, src/KeepAwakeTool.App/Tray/Assets
+and packaging/macos (the .icns used for the Mac app bundle).
 """
 import math
 import os
@@ -29,6 +30,7 @@ TRAY_COLOURS = {
 }
 
 TRAY_SIZES = [16, 20, 24, 32, 40, 48]
+MAC_TRAY_SIZE = 36  # 18 pt menu bar icon at 2x
 APP_SIZES = [16, 20, 24, 32, 40, 48, 64, 128, 256]
 
 
@@ -202,10 +204,17 @@ def main():
     save_ico([app_icon(n) for n in APP_SIZES], os.path.join(assets, "app.ico"))
     app_icon(128).save(os.path.join(assets, "app-icon.png"))
 
+    mac = os.path.join(os.path.dirname(__file__), "..", "packaging", "macos")
+    os.makedirs(mac, exist_ok=True)
+    big = app_icon(1024)
+    big.save(os.path.join(mac, "KeepAwake.icns"), format="ICNS")
+
     for state, (light, dark) in TRAY_COLOURS.items():
         for theme, colour in (("light", light), ("dark", dark)):
             frames = [tray_icon(state, colour, n) for n in TRAY_SIZES]
             save_ico(frames, os.path.join(tray, f"tray-{state}-{theme}.ico"))
+            # macOS menu bar takes a PNG.
+            tray_icon(state, colour, MAC_TRAY_SIZE).save(os.path.join(tray, f"tray-{state}-{theme}.png"))
             if theme == "light":
                 frames[-1].save(f"/tmp/preview-{state}-{theme}.png")
 

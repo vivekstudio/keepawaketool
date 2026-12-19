@@ -1,6 +1,5 @@
 using System;
 using System.IO;
-using System.Runtime.InteropServices;
 using KeepAwakeTool.App;
 using KeepAwakeTool.App.Notifications;
 using KeepAwakeTool.Core.Activity;
@@ -9,7 +8,11 @@ using KeepAwakeTool.Core.Diagnostics;
 using KeepAwakeTool.Core.Platform;
 using KeepAwakeTool.Core.Power;
 using KeepAwakeTool.Core.Scheduling;
+#if WINDOWS
 using KeepAwakeTool.Platform.Win;
+#else
+using KeepAwakeTool.Platform.Mac;
+#endif
 using Microsoft.Extensions.DependencyInjection;
 
 namespace KeepAwakeTool.App.Composition;
@@ -39,9 +42,7 @@ public static class ServiceRegistration
 
         services.AddSingleton<IClock, SystemClock>();
 
-        if (!RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
-            throw new PlatformNotSupportedException("v1 supports Windows only.");
-
+#if WINDOWS
         var exePath = System.Diagnostics.Process.GetCurrentProcess().MainModule!.FileName!;
         services.AddSingleton<IInputSimulator, WindowsInputSimulator>();
         services.AddSingleton<IIdleMonitor, WindowsIdleMonitor>();
@@ -55,13 +56,41 @@ public static class ServiceRegistration
             var fl = sp.GetRequiredService<KeepAwakeTool.Core.Diagnostics.FileLogger>();
             return new WindowsGlobalHotkeyService((level, msg) => fl.Log(level, msg));
         });
+        services.AddSingleton<IPermissionGate, WindowsPermissionGate>();
+        services.AddSingleton<IInputPermissionPrompt, WindowsInputPermissionPrompt>();
+        services.AddSingleton<ISystemPowerEvents, WindowsSystemPowerEvents>();
+#else
+        services.AddSingleton<IInputSimulator, MacInputSimulator>();
+        services.AddSingleton<IIdleMonitor, MacIdleMonitor>();
+        services.AddSingleton<IPermissionGate, MacPermissionGate>();
+        services.AddSingleton<IInputPermissionPrompt, MacInputPermissionPrompt>();
+        services.AddSingleton<ISessionInfo, MacSessionInfo>();
+        services.AddSingleton<ISystemConditions, MacSystemConditions>();
+        services.AddSingleton<IPowerManager>(sp =>
+        {
+            var fl = sp.GetRequiredService<KeepAwakeTool.Core.Diagnostics.FileLogger>();
+            return new MacPowerManager((lvl, msg) => fl.Log(lvl, msg));
+        });
+        services.AddSingleton<IAutoStartManager>(sp =>
+        {
+            var fl = sp.GetRequiredService<KeepAwakeTool.Core.Diagnostics.FileLogger>();
+            return new MacAutoStartManager((lvl, msg) => fl.Log(lvl, msg));
+        });
+        services.AddSingleton<ISystemPowerEvents, MacSystemPowerEvents>();
+        services.AddSingleton<IGlobalHotkeyService>(sp =>
+        {
+            var fl = sp.GetRequiredService<KeepAwakeTool.Core.Diagnostics.FileLogger>();
+            return new MacGlobalHotkeyService((lvl, msg) => fl.Log(lvl, msg));
+        });
+#endif
 
         services.AddSingleton<ActivityEngine>(sp => new ActivityEngine(
             sp.GetRequiredService<IInputSimulator>(),
             sp.GetRequiredService<IIdleMonitor>(),
             sp.GetRequiredService<IPowerManager>(),
             sp.GetRequiredService<IClock>(),
-            sp.GetRequiredService<Func<AppConfig>>()()));
+            sp.GetRequiredService<Func<AppConfig>>()(),
+            sp.GetRequiredService<IPermissionGate>()));
 
         services.AddSingleton<Scheduler>(sp => new Scheduler(
             sp.GetRequiredService<ActivityEngine>(),

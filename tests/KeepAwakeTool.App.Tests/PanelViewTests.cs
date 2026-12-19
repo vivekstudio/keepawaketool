@@ -24,9 +24,41 @@ public class PanelViewTests
         DateTimeOffset? stopAt = null,
         DateTimeOffset? blockedAt = null,
         bool withinHours = true,
-        BatteryReading? battery = null) =>
+        BatteryReading? battery = null,
+        bool canInject = true) =>
         new(state, reason, cfg ?? ConfigDefaults.Default(), TimeSpan.FromSeconds(idleSeconds),
-            now ?? Morning, timer, started, stopAt, blockedAt, withinHours, battery ?? BatteryReading.PluggedIn);
+            now ?? Morning, timer, started, stopAt, blockedAt, withinHours, battery ?? BatteryReading.PluggedIn,
+            canInject);
+
+    [Fact]
+    public void Missing_input_permission_shows_the_accessibility_notice()
+    {
+        var v = PanelView.Build(Inputs(canInject: false));
+        v.HasWarning.Should().BeTrue();
+        v.WarningTitle.Should().Be("KeepAwake needs Accessibility permission");
+        v.WarningBody.Should().Contain("Privacy & Security > Accessibility");
+    }
+
+    [Fact]
+    public void Missing_input_permission_is_not_a_problem_when_stopped_or_in_power_save()
+    {
+        PanelView.Build(Inputs(state: EngineState.Stopped, canInject: false)).HasWarning.Should().BeFalse();
+
+        var powerSave = ConfigDefaults.Default() with
+        {
+            Power = ConfigDefaults.Default().Power with { PowerSaveMode = true }
+        };
+        PanelView.Build(Inputs(state: EngineState.PowerSave, cfg: powerSave, canInject: false))
+            .HasWarning.Should().BeFalse();
+    }
+
+    [Fact]
+    public void Windows_wording_is_used_on_windows()
+    {
+        // CI runs the App tests on Windows.
+        PlatformText.Device.Should().Be("PC");
+        PlatformText.OsName.Should().Be("Windows");
+    }
 
     [Fact]
     public void Running_shows_seconds_to_next_nudge()

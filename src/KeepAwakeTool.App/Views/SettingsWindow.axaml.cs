@@ -8,6 +8,7 @@ using KeepAwakeTool.App.Panel;
 using KeepAwakeTool.App.Tray;
 using KeepAwakeTool.App.ViewModels;
 using KeepAwakeTool.Core.Config;
+using KeepAwakeTool.Core.Platform;
 using KeepAwakeTool.Core.Scheduling;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -58,6 +59,8 @@ public partial class SettingsWindow : Window
         Wire("OpenConfigButton", () => OpenFolder(AppDataFolder));
         Wire("OpenRepoButton", () => Launch(RepoUrl));
         Wire("ShowWelcomeButton", () => (Avalonia.Application.Current as App)?.Tray?.ShowFirstRun());
+        Wire("OpenA11yButton", OpenAccessibilitySettings);
+        Wire("RecheckA11yButton", RefreshStatus);
 
         Closed += (_, _) =>
         {
@@ -106,8 +109,24 @@ public partial class SettingsWindow : Window
 
     private void RefreshStatus()
     {
+        _vm.NeedsAccessibility = !_sp.GetRequiredService<IPermissionGate>().CanInjectInput;
         if (Avalonia.Application.Current is App { Tray: { } tray })
             _vm.UpdateStatus(PanelView.Build(tray.Snapshot()));
+    }
+
+    private static void OpenAccessibilitySettings()
+    {
+        if (!OperatingSystem.IsMacOS()) return;
+        try
+        {
+            Process.Start(new ProcessStartInfo("open",
+                "x-apple.systempreferences:com.apple.preference.security?Privacy_Accessibility")
+            { UseShellExecute = false });
+        }
+        catch
+        {
+            // The banner stays until the permission shows up.
+        }
     }
 
     private static void OpenFolder(string path)
@@ -119,7 +138,7 @@ public partial class SettingsWindow : Window
         }
         catch
         {
-            // Nothing useful to do if Explorer can't open.
+            // Nothing useful to do if the file manager can't open.
         }
     }
 

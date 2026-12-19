@@ -37,11 +37,13 @@ public sealed class TrayIconController : ITrayPanelActions
     private DispatcherTimer? _tooltipTimer;
     private bool _flashing;
     private bool _lightTaskbar = true;
+    private bool _canInject = true;
 
     public TrayIconController(IServiceProvider sp) => _sp = sp;
 
     private Scheduler Scheduler => _sp.GetRequiredService<Scheduler>();
     private AppConfig Config => _sp.GetRequiredService<Func<AppConfig>>()();
+    private IPermissionGate Gate => _sp.GetRequiredService<IPermissionGate>();
 
     /// <param name="startKeepingAwake">False on first run, so nothing happens until the user chooses.</param>
     public void Initialize(bool startKeepingAwake = true)
@@ -51,10 +53,15 @@ public sealed class TrayIconController : ITrayPanelActions
 
         _remote = _sp.GetRequiredService<ISessionInfo>().IsRemoteSession;
         if (_remote)
-            _sp.GetRequiredService<FileLogger>().Log("INFO", "Remote session detected — display-off is not meaningful over RDP");
+            _sp.GetRequiredService<FileLogger>().Log("INFO", "Remote session detected; display-off is not meaningful over RDP");
 
         _lightTaskbar = TaskbarTheme.IsLight();
+#if WINDOWS
         Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
+#else
+        if (Application.Current?.PlatformSettings is { } ps) ps.ColorValuesChanged += OnColorValuesChanged;
+#endif
+        _canInject = Gate.CanInjectInput;
 
         _tray = new TrayIcon
         {
@@ -71,7 +78,7 @@ public sealed class TrayIconController : ITrayPanelActions
         OnStateChanged();
 
         _tooltipTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
-        _tooltipTimer.Tick += (_, _) => RefreshTooltip();
+        _tooltipTimer.Tick += (_, _) => OnTick();
         _tooltipTimer.Start();
 
         _sp.GetRequiredService<ActivityEngine>().Injected +=
@@ -82,7 +89,11 @@ public sealed class TrayIconController : ITrayPanelActions
 
     public void Shutdown()
     {
+#if WINDOWS
         Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+#else
+        if (Application.Current?.PlatformSettings is { } ps) ps.ColorValuesChanged -= OnColorValuesChanged;
+#endif
         _tooltipTimer?.Stop();
         if (_tray is not null) _tray.IsVisible = false;
     }
@@ -103,7 +114,8 @@ public sealed class TrayIconController : ITrayPanelActions
             s.StopAt,
             engine.LastBlockedAt,
             s.IsWithinWorkingHours,
-            _sp.GetRequiredService<ISystemConditions>().Battery);
+            _sp.GetRequiredService<ISystemConditions>().Battery,
+            _canInject);
     }
 
     private NativeMenu BuildMenu()
@@ -213,15 +225,34 @@ public sealed class TrayIconController : ITrayPanelActions
         _panelVm?.Refresh();
     }
 
-    private void OnUserPreferenceChanged(object? sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
+    private void OnTick()
     {
-        Dispatcher.UIThread.Post(() =>
+        // macOS: Accessibility can be granted or revoked at any time, with no event for it.
+        var can = Gate.CanInjectInput;
+        if (can != _canInject)
         {
-            var light = TaskbarTheme.IsLight();
-            if (light == _lightTaskbar) return;
-            _lightTaskbar = light;
+            _canInject = can;
             UpdateIcon();
-        });
+            _panelVm?.Refresh();
+            return;
+        }
+        RefreshTooltip();
+    }
+
+#if WINDOWS
+    private void OnUserPreferenceChanged(object? sender, Microsoft.Win32.UserPreferenceChangedEventArgs e) =>
+        Dispatcher.UIThread.Post(RecheckBarTheme);
+#else
+    private void OnColorValuesChanged(object? sender, PlatformColorValues e) =>
+        Dispatcher.UIThread.Post(RecheckBarTheme);
+#endif
+
+    private void RecheckBarTheme()
+    {
+        var light = TaskbarTheme.IsLight();
+        if (light == _lightTaskbar) return;
+        _lightTaskbar = light;
+        UpdateIcon();
     }
 
     public static string IconAsset(EngineState state, bool lightTaskbar)
@@ -233,8 +264,12 @@ public sealed class TrayIconController : ITrayPanelActions
             EngineState.PowerSave => "powersave",
             _ => "stopped"
         };
-        return $"avares://KeepAwakeTool/Tray/Assets/tray-{name}-{(lightTaskbar ? "light" : "dark")}.ico";
+        return TrayAsset(name, lightTaskbar);
     }
+
+    /// <summary>Windows takes a multi-size .ico; the macOS menu bar takes a 36 px PNG.</summary>
+    private static string TrayAsset(string name, bool light) =>
+        $"avares://KeepAwakeTool/Tray/Assets/tray-{name}-{(light ? "light" : "dark")}.{(PlatformText.IsMac ? "png" : "ico")}";
 
     private void SetIcon(string asset)
     {
@@ -246,7 +281,8 @@ public sealed class TrayIconController : ITrayPanelActions
     private void UpdateIcon()
     {
         if (_tray is null) return;
-        SetIcon(IconAsset(Scheduler.State, _lightTaskbar));
+        // Without input permission (macOS Accessibility) nothing can be nudged, so show gray.
+        SetIcon(IconAsset(_canInject ? Scheduler.State : EngineState.Stopped, _lightTaskbar));
         RefreshTooltip();
     }
 
@@ -256,6 +292,7 @@ public sealed class TrayIconController : ITrayPanelActions
         var view = PanelView.Build(Snapshot());
         var tip = $"KeepAwake: {view.StatusLabel}";
         if (view.Subtitle.Length > 0) tip += $" · {view.Subtitle}";
+        if (!_canInject) tip += " · Accessibility permission needed";
         if (_remote) tip += " · Remote session";
         // Windows cuts tray tooltips at 127 characters.
         _tray.ToolTipText = tip.Length > 120 ? tip[..120] : tip;
@@ -264,11 +301,11 @@ public sealed class TrayIconController : ITrayPanelActions
     private async void FlashHeartbeat()
     {
         if (_tray is null || _flashing) return;
-        if (!Config.Ui.ShowHeartbeatAnimation) return;
+        if (!Config.Ui.ShowHeartbeatAnimation || !_canInject) return;
         _flashing = true;
         try
         {
-            SetIcon($"avares://KeepAwakeTool/Tray/Assets/tray-heartbeat-{(_lightTaskbar ? "light" : "dark")}.ico");
+            SetIcon(TrayAsset("heartbeat", _lightTaskbar));
             await Task.Delay(160);
             UpdateIcon();
         }

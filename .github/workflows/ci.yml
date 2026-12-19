@@ -8,6 +8,7 @@ on:
 
 jobs:
   build-test:
+    name: Windows build and tests
     runs-on: windows-latest
     steps:
       - uses: actions/checkout@v4
@@ -16,13 +17,29 @@ jobs:
           dotnet-version: '10.0.x'
       - run: dotnet restore
       - run: dotnet build --no-restore -c Release
-      # Category!=Timing excludes the one end-to-end OS FileSystemWatcher test,
-      # whose delivery latency is nondeterministic under automated runs. Its logic
-      # is covered by the other deterministic tests; run it locally with
-      # `dotnet test --filter Category=Timing`.
-      - run: dotnet test --no-build -c Release --filter "Category!=Timing" --verbosity normal
+      # Category!=Timing excludes the one end-to-end OS FileSystemWatcher test, whose delivery
+      # latency is nondeterministic on runners (run it locally with --filter Category=Timing).
+      # PlatformIntegration tests need a real macOS desktop session and are covered by the
+      # manual smoke checklist instead.
+      - run: dotnet test --no-build -c Release --filter "Category!=Timing&Category!=PlatformIntegration" --verbosity normal -- xUnit.ParallelizeTestCollections=false
+
+  build-test-macos:
+    name: macOS build and tests
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      # The solution also holds the Windows projects; EnableWindowsTargeting lets them
+      # restore and compile here. Only the cross-platform tests run on macOS.
+      - run: dotnet restore -p:EnableWindowsTargeting=true
+      - run: dotnet build --no-restore -c Release -p:EnableWindowsTargeting=true
+      - run: dotnet test tests/KeepAwakeTool.Core.Tests --no-build -c Release --filter "Category!=Timing&Category!=PlatformIntegration" --verbosity normal -- xUnit.ParallelizeTestCollections=false
+      - run: dotnet test tests/KeepAwakeTool.Platform.Mac.Tests --no-build -c Release --filter "Category!=PlatformIntegration" --verbosity normal
 
   publish:
+    name: Windows test build
     needs: build-test
     runs-on: windows-latest
     steps:
@@ -30,8 +47,25 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-      - run: dotnet publish src/KeepAwakeTool.App -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -o publish/
+      # The App multi-targets, so publish needs the framework named.
+      - run: dotnet publish src/KeepAwakeTool.App -c Release -f net10.0-windows -r win-x64 --self-contained -p:PublishSingleFile=true -o publish/
       - uses: actions/upload-artifact@v4
         with:
           name: KeepAwakeTool-win-x64
           path: publish/
+
+  publish-macos:
+    name: macOS test build
+    needs: build-test-macos
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet publish src/KeepAwakeTool.App -c Release -f net10.0 -r osx-arm64 --self-contained -p:EnableWindowsTargeting=true -o publish-mac/
+      - run: packaging/macos/make-app.sh publish-mac 0.0.0-ci KeepAwakeTool-macos-arm64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KeepAwakeTool-macos-arm64
+          path: KeepAwakeTool-macos-arm64.zip

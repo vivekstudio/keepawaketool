@@ -69,7 +69,10 @@ public partial class TrayPanelWindow : Window
         base.OnClosing(e);
     }
 
-    /// <summary>Bottom-right of the working area, which is where the Windows tray sits.</summary>
+    /// <summary>
+    /// Bottom-right of the working area on Windows, where the tray sits; top-right on macOS,
+    /// just under the menu bar.
+    /// </summary>
     private void PlaceAboveTray()
     {
         try
@@ -80,7 +83,8 @@ public partial class TrayPanelWindow : Window
             var scale = screen.Scaling;
             var w = (int)Math.Ceiling(Bounds.Width * scale);
             var h = (int)Math.Ceiling(Bounds.Height * scale);
-            Position = new PixelPoint(wa.X + wa.Width - w, wa.Y + wa.Height - h);
+            var y = PlatformText.IsMac ? wa.Y : wa.Y + wa.Height - h;
+            Position = new PixelPoint(wa.X + wa.Width - w, y);
         }
         catch
         {

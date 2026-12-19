@@ -22,7 +22,7 @@ public sealed class GeneralTabViewModel : SettingsSection
         }
     }
 
-    public string[] Themes { get; } = { "Match Windows", "Light", "Dark" };
+    public string[] Themes { get; } = { KeepAwakeTool.App.Panel.PlatformText.IsMac ? "Match macOS" : "Match Windows", "Light", "Dark" };
 
     public int ThemeIndex
     {

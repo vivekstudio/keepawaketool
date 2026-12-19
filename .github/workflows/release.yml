@@ -1,55 +1,118 @@
 name: Release
 
-# Publishes a GitHub release when a version tag (v*) is pushed.
-# Releases are built only from main: the tagged commit must be on main.
+# Publishes a GitHub release with the Windows zip and the Mac app.
+# Two ways to start it, both only from main:
+#   - push a version tag, for example: git tag v1.0.0 origin/main && git push origin v1.0.0
+#   - or open Actions > Release > Run workflow on main and type the version (for example 1.0.0)
 on:
   push:
     tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version without the v, for example 1.0.0'
+        required: true
 
 permissions:
   contents: write
 
 jobs:
-  release:
-    runs-on: windows-latest
+  check:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+      tag: ${{ steps.v.outputs.tag }}
     steps:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-
-      - name: Check the tag is on main
+      - name: Work out the version
+        id: v
+        shell: bash
+        env:
+          INPUT_VERSION: ${{ github.event.inputs.version }}
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "workflow_dispatch" ]; then
+            VERSION="${INPUT_VERSION#v}"
+          else
+            VERSION="${GITHUB_REF_NAME#v}"
+          fi
+          if ! [[ "$VERSION" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::Version '$VERSION' must look like 1.2.3"
+            exit 1
+          fi
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          echo "tag=v$VERSION" >> "$GITHUB_OUTPUT"
+      - name: Check the commit is on main
         shell: bash
         run: |
           git fetch origin main
           if ! git merge-base --is-ancestor "$GITHUB_SHA" origin/main; then
-            echo "::error::Tag $GITHUB_REF_NAME is not on main. Releases are built only from main."
+            echo "::error::$GITHUB_SHA is not on main. Releases are built only from main."
             exit 1
           fi
 
+  windows:
+    needs: check
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
-
       - run: dotnet restore
       - run: dotnet build --no-restore -c Release
-      # Same filter as CI: the one OS FileSystemWatcher timing test is nondeterministic on runners.
-      - run: dotnet test --no-build -c Release --filter "Category!=Timing" -- xUnit.ParallelizeTestCollections=false
-
+      # Same filter as CI.
+      - run: dotnet test --no-build -c Release --filter "Category!=Timing&Category!=PlatformIntegration" -- xUnit.ParallelizeTestCollections=false
       - name: Publish win-x64
         shell: bash
         run: |
-          VERSION="${GITHUB_REF_NAME#v}"
-          dotnet publish src/KeepAwakeTool.App -c Release -r win-x64 --self-contained \
-            -p:PublishSingleFile=true -p:Version="$VERSION" -o publish/
-
+          dotnet publish src/KeepAwakeTool.App -c Release -f net10.0-windows -r win-x64 --self-contained \
+            -p:PublishSingleFile=true -p:Version="${{ needs.check.outputs.version }}" -o publish/
       - name: Zip
         shell: pwsh
         run: Compress-Archive -Path publish/* -DestinationPath KeepAwakeTool-win-x64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-windows
+          path: KeepAwakeTool-win-x64.zip
 
+  macos:
+    needs: check
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - run: dotnet restore -p:EnableWindowsTargeting=true
+      - run: dotnet build --no-restore -c Release -p:EnableWindowsTargeting=true
+      - run: dotnet test tests/KeepAwakeTool.Core.Tests --no-build -c Release --filter "Category!=Timing&Category!=PlatformIntegration" -- xUnit.ParallelizeTestCollections=false
+      - run: dotnet test tests/KeepAwakeTool.Platform.Mac.Tests --no-build -c Release --filter "Category!=PlatformIntegration"
+      - name: Publish osx-arm64
+        run: |
+          dotnet publish src/KeepAwakeTool.App -c Release -f net10.0 -r osx-arm64 --self-contained \
+            -p:EnableWindowsTargeting=true -p:Version="${{ needs.check.outputs.version }}" -o publish-mac/
+      - run: packaging/macos/make-app.sh publish-mac "${{ needs.check.outputs.version }}" KeepAwakeTool-macos-arm64.zip
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-macos
+          path: KeepAwakeTool-macos-arm64.zip
+
+  release:
+    needs: [check, windows, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
       - name: Create GitHub release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          TAG: ${{ needs.check.outputs.tag }}
         run: |
-          gh release create "$GITHUB_REF_NAME" KeepAwakeTool-win-x64.zip \
-            --title "KeepAwakeTool $GITHUB_REF_NAME" --generate-notes --verify-tag
+          gh release create "$TAG" dist/KeepAwakeTool-win-x64.zip dist/KeepAwakeTool-macos-arm64.zip \
+            --title "KeepAwakeTool $TAG" --generate-notes --target "$GITHUB_SHA"
