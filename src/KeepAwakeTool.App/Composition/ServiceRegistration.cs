@@ -48,6 +48,8 @@ public static class ServiceRegistration
         services.AddSingleton<IPowerManager, WindowsPowerManager>();
         services.AddSingleton<IAutoStartManager>(_ => new WindowsAutoStartManager(exePath));
         services.AddSingleton<ISessionInfo, WindowsSessionInfo>();
+        services.AddSingleton<WindowsSystemConditions>();
+        services.AddSingleton<ISystemConditions>(sp => sp.GetRequiredService<WindowsSystemConditions>());
         services.AddSingleton<IGlobalHotkeyService>(sp =>
         {
             var fl = sp.GetRequiredService<KeepAwakeTool.Core.Diagnostics.FileLogger>();
@@ -64,7 +66,8 @@ public static class ServiceRegistration
         services.AddSingleton<Scheduler>(sp => new Scheduler(
             sp.GetRequiredService<ActivityEngine>(),
             sp.GetRequiredService<Func<AppConfig>>(),
-            sp.GetRequiredService<IClock>()));
+            sp.GetRequiredService<IClock>(),
+            sp.GetRequiredService<ISystemConditions>()));
 
         services.AddSingleton<PowerModeController>(sp => new PowerModeController(sp.GetRequiredService<IPowerManager>()));
 

@@ -12,13 +12,10 @@ public sealed class WindowsInputSimulator : IInputSimulator
 
     private int _jiggleSign = 1;
 
-    public void MoveMouse(MouseMode mode, int jigglePixels)
+    public bool MoveMouse(MouseMode mode, int jigglePixels)
     {
         if (mode == MouseMode.Invisible)
-        {
-            SendMouseMove(0, 0);
-            return;
-        }
+            return SendMouseMove(0, 0);
 
         // Visible jiggle: a single relative hop that alternates direction on
         // each injection. A +N-then-(-N) round-trip in one call nets to zero
@@ -27,11 +24,12 @@ public sealed class WindowsInputSimulator : IInputSimulator
         // invisible. A single ±N move per injection always relocates the cursor
         // (forcing a redraw → reliably visible) while oscillating within
         // jigglePixels of the resting point, so it never drifts.
-        SendMouseMove(_jiggleSign * jigglePixels, 0);
+        var ok = SendMouseMove(_jiggleSign * jigglePixels, 0);
         _jiggleSign = -_jiggleSign;
+        return ok;
     }
 
-    public void SendKey(VirtualKey key)
+    public bool SendKey(VirtualKey key)
     {
         ushort vk = key switch
         {
@@ -51,16 +49,17 @@ public sealed class WindowsInputSimulator : IInputSimulator
             type = (uint)InputType.Keyboard,
             U = new InputUnion { ki = new KEYBDINPUT { wVk = vk, dwFlags = KeyFlags.KeyUp } }
         };
-        User32.SendInput(2, new[] { down, up }, InputSize);
+        // SendInput returns the number of events inserted; 0 means the input was blocked.
+        return User32.SendInput(2, new[] { down, up }, InputSize) == 2;
     }
 
-    private static void SendMouseMove(int dx, int dy)
+    private static bool SendMouseMove(int dx, int dy)
     {
         var inp = new INPUT
         {
             type = (uint)InputType.Mouse,
             U = new InputUnion { mi = new MOUSEINPUT { dx = dx, dy = dy, dwFlags = MouseFlags.Move } }
         };
-        User32.SendInput(1, new[] { inp }, InputSize);
+        return User32.SendInput(1, new[] { inp }, InputSize) == 1;
     }
 }

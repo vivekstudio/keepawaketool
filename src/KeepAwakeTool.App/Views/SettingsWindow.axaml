@@ -1,26 +1,397 @@
 <Window xmlns="https://github.com/avaloniaui"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
         xmlns:v="using:KeepAwakeTool.App.Views"
+        xmlns:vm="using:KeepAwakeTool.App.ViewModels"
         x:Class="KeepAwakeTool.App.Views.SettingsWindow"
-        Width="640" Height="600"
-        CanResize="True"
-        MinWidth="480" MinHeight="420"
-        Title="KeepAwakeTool — Settings">
-    <DockPanel>
-        <Border DockPanel.Dock="Top" Background="#22808080" Padding="10,6">
-            <TextBlock Name="StatusBanner" FontWeight="SemiBold" Text="Status: …"/>
+        x:DataType="vm:SettingsViewModel"
+        Width="800" Height="640"
+        MinWidth="640" MinHeight="480"
+        Icon="avares://KeepAwakeTool/Assets/app.ico"
+        Background="{DynamicResource KaWindowBg}"
+        Title="KeepAwake Settings">
+
+    <Window.Styles>
+        <Style Selector="ListBox.nav">
+            <Setter Property="Background" Value="Transparent"/>
+        </Style>
+        <Style Selector="ListBox.nav ListBoxItem">
+            <Setter Property="Padding" Value="12,9"/>
+            <Setter Property="Margin" Value="0,1"/>
+            <Setter Property="CornerRadius" Value="6"/>
+        </Style>
+        <Style Selector="ListBox.nav ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource KaNavSelected}"/>
+        </Style>
+        <Style Selector="ListBox.nav ListBoxItem:selected TextBlock">
+            <Setter Property="FontWeight" Value="SemiBold"/>
+        </Style>
+        <Style Selector="ListBox.nav ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource KaHover}"/>
+        </Style>
+        <Style Selector="ListBox.nav ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+            <Setter Property="Background" Value="{DynamicResource KaNavSelected}"/>
+        </Style>
+
+        <Style Selector="Border.rowDivider">
+            <Setter Property="Height" Value="1"/>
+            <Setter Property="Background" Value="{DynamicResource KaDivider}"/>
+            <Setter Property="Margin" Value="16,0"/>
+        </Style>
+        <Style Selector="ComboBox">
+            <Setter Property="MinWidth" Value="140"/>
+        </Style>
+
+        <!-- Radio cards -->
+        <Style Selector="RadioButton.card">
+            <Setter Property="Template">
+                <ControlTemplate>
+                    <Border Name="card" Classes="option" Padding="14,12">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="12">
+                            <Panel Width="18" Height="18" VerticalAlignment="Top" Margin="0,1,0,0">
+                                <Ellipse Name="outer" Stroke="{DynamicResource KaTextSecondary}" StrokeThickness="1.5"/>
+                                <Ellipse Name="inner" Width="8" Height="8" Fill="{DynamicResource KaAccent}" IsVisible="False"/>
+                            </Panel>
+                            <ContentPresenter Grid.Column="1" Content="{TemplateBinding Content}"/>
+                        </Grid>
+                    </Border>
+                </ControlTemplate>
+            </Setter>
+            <Setter Property="Cursor" Value="Hand"/>
+        </Style>
+        <Style Selector="RadioButton.card:checked /template/ Border#card">
+            <Setter Property="Background" Value="{DynamicResource KaOptionSelectedBg}"/>
+            <Setter Property="BorderBrush" Value="{DynamicResource KaAccent}"/>
+        </Style>
+        <Style Selector="RadioButton.card:checked /template/ Ellipse#outer">
+            <Setter Property="Stroke" Value="{DynamicResource KaAccent}"/>
+        </Style>
+        <Style Selector="RadioButton.card:checked /template/ Ellipse#inner">
+            <Setter Property="IsVisible" Value="True"/>
+        </Style>
+
+        <Style Selector="ToggleButton.day">
+            <Setter Property="Width" Value="44"/>
+            <Setter Property="Height" Value="36"/>
+            <Setter Property="CornerRadius" Value="6"/>
+            <Setter Property="HorizontalContentAlignment" Value="Center"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+    </Window.Styles>
+
+    <Grid ColumnDefinitions="232,*">
+        <!-- Side menu -->
+        <Border Grid.Column="0" Background="{DynamicResource KaPanelBg}"
+                BorderBrush="{DynamicResource KaDivider}" BorderThickness="0,0,1,0" Padding="12,16">
+            <DockPanel>
+                <Border DockPanel.Dock="Top" Classes="section" Padding="12" Margin="0,0,0,16">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                        <Panel Width="14" Height="14" VerticalAlignment="Center">
+                            <Border Classes="dotHalo"
+                                    Classes.running="{Binding IsRunning}" Classes.paused="{Binding IsPaused}"
+                                    Classes.stopped="{Binding IsStopped}" Classes.powersave="{Binding IsPowerSave}"/>
+                            <Ellipse Classes="dot" Width="8" Height="8"
+                                     Classes.running="{Binding IsRunning}" Classes.paused="{Binding IsPaused}"
+                                     Classes.stopped="{Binding IsStopped}" Classes.powersave="{Binding IsPowerSave}"/>
+                        </Panel>
+                        <StackPanel Grid.Column="1" Spacing="1">
+                            <TextBlock Text="{Binding StatusTitle}" Classes="title"/>
+                            <TextBlock Text="{Binding StatusDetail}" Classes="caption" TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
+                <ListBox Classes="nav" SelectedIndex="{Binding PageIndex}" AutomationProperties.Name="Settings pages">
+                    <ListBoxItem>
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <Viewbox Width="18" Height="18"><Canvas Width="24" Height="24">
+                                <Path Classes="icon" Data="M12 8a4 4 0 1 1 0 8a4 4 0 1 1 0 -8M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M4.9 19.1l2.1-2.1M17 7l2.1-2.1"/>
+                            </Canvas></Viewbox>
+                            <TextBlock Text="General" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem>
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <Viewbox Width="18" Height="18"><Canvas Width="24" Height="24">
+                                <Path Classes="icon" Data="M3 12h4l3-7 4 14 3-7h4"/>
+                            </Canvas></Viewbox>
+                            <TextBlock Text="Activity" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem>
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <Viewbox Width="18" Height="18"><Canvas Width="24" Height="24">
+                                <Path Classes="icon" Data="M13 2L4 14h7l-1 8 9-12h-7z"/>
+                            </Canvas></Viewbox>
+                            <TextBlock Text="Power" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem>
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <Viewbox Width="18" Height="18"><Canvas Width="24" Height="24">
+                                <Path Classes="icon" Data="M5 5h14a2 2 0 0 1 2 2v12a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-12a2 2 0 0 1 2 -2zM3 10h18M8 3v4M16 3v4"/>
+                            </Canvas></Viewbox>
+                            <TextBlock Text="Schedule" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem>
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <Viewbox Width="18" Height="18"><Canvas Width="24" Height="24">
+                                <Path Classes="icon" Data="M4 6h16a2 2 0 0 1 2 2v8a2 2 0 0 1 -2 2h-16a2 2 0 0 1 -2 -2v-8a2 2 0 0 1 2 -2zM6 10h1M10 10h1M14 10h1M18 10h0.5M7 14h10"/>
+                            </Canvas></Viewbox>
+                            <TextBlock Text="Hotkey" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ListBoxItem>
+                    <ListBoxItem>
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <Viewbox Width="18" Height="18"><Canvas Width="24" Height="24">
+                                <Path Classes="icon" Data="M12 3a9 9 0 1 1 0 18a9 9 0 1 1 0 -18M12 11v6M12 7.5v0.5"/>
+                            </Canvas></Viewbox>
+                            <TextBlock Text="About" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </ListBoxItem>
+                </ListBox>
+            </DockPanel>
         </Border>
-        <StackPanel DockPanel.Dock="Bottom" Orientation="Horizontal" HorizontalAlignment="Right" Margin="10">
-            <Button Content="Apply" Name="ApplyButton" Margin="0,0,5,0"/>
-            <Button Content="OK"    Name="OkButton"    Margin="0,0,5,0"/>
-            <Button Content="Cancel" Name="CancelButton"/>
-        </StackPanel>
-        <TabControl>
-            <TabItem Header="General"><v:GeneralTab/></TabItem>
-            <TabItem Header="Activity"><v:ActivityTab/></TabItem>
-            <TabItem Header="Power"><v:PowerTab/></TabItem>
-            <TabItem Header="Schedule"><v:ScheduleTab/></TabItem>
-            <TabItem Header="Hotkey"><v:HotkeyTab/></TabItem>
-        </TabControl>
-    </DockPanel>
+
+        <!-- Pages -->
+        <ScrollViewer Grid.Column="1">
+            <StackPanel Margin="32,24,32,28" Spacing="16" MaxWidth="620" HorizontalAlignment="Left">
+                <TextBlock Text="{Binding PageTitle}" Classes="pageTitle"/>
+
+                <!-- General -->
+                <StackPanel Spacing="16" IsVisible="{Binding IsGeneralPage}">
+                    <Border Classes="section">
+                        <StackPanel>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="16,14">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Start with Windows" Classes="title"/>
+                                    <TextBlock Text="KeepAwake opens in the tray when you sign in." Classes="caption"/>
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" IsChecked="{Binding General.AutoStartOnLogin}" OnContent="" OffContent="" MinWidth="0"
+                                              AutomationProperties.Name="Start with Windows"/>
+                            </Grid>
+                            <Border Classes="rowDivider"/>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="16,14">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Start hidden in the tray" Classes="title"/>
+                                    <TextBlock Text="Don't open Settings when KeepAwake starts." Classes="caption"/>
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" IsChecked="{Binding General.StartMinimizedToTray}" OnContent="" OffContent="" MinWidth="0"
+                                              AutomationProperties.Name="Start hidden in the tray"/>
+                            </Grid>
+                            <Border Classes="rowDivider"/>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="16,14">
+                                <StackPanel Spacing="2" VerticalAlignment="Center">
+                                    <TextBlock Text="Theme" Classes="title"/>
+                                    <TextBlock Text="Colours for the panel and this window." Classes="caption"/>
+                                </StackPanel>
+                                <ComboBox Grid.Column="1" ItemsSource="{Binding General.Themes}" SelectedIndex="{Binding General.ThemeIndex}"
+                                          AutomationProperties.Name="Theme"/>
+                            </Grid>
+                            <Border Classes="rowDivider"/>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="16,14">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Flash the tray icon on each nudge" Classes="title"/>
+                                    <TextBlock Text="A quick sign that KeepAwake is working." Classes="caption"/>
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" IsChecked="{Binding General.ShowHeartbeatAnimation}" OnContent="" OffContent="" MinWidth="0"
+                                              AutomationProperties.Name="Flash the tray icon on each nudge"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Activity -->
+                <StackPanel Spacing="16" IsVisible="{Binding IsActivityPage}">
+                    <Border Classes="section" Padding="16,14">
+                        <StackPanel Spacing="8">
+                            <Grid ColumnDefinitions="*,Auto">
+                                <TextBlock Text="Nudge after I'm idle for" Classes="title"/>
+                                <TextBlock Grid.Column="1" Text="{Binding Activity.IntervalText}" FontWeight="SemiBold" Foreground="{DynamicResource KaAccentText}"/>
+                            </Grid>
+                            <Slider Minimum="10" Maximum="240" TickFrequency="5" IsSnapToTickEnabled="True"
+                                    Value="{Binding Activity.IntervalValue}" AutomationProperties.Name="Idle time before a nudge"/>
+                            <Grid ColumnDefinitions="*,*">
+                                <TextBlock Text="10 s" Classes="caption"/>
+                                <TextBlock Grid.Column="1" Text="4 min" Classes="caption" HorizontalAlignment="Right"/>
+                            </Grid>
+                            <TextBlock Text="Anything you type or click resets the timer." Classes="caption"/>
+                        </StackPanel>
+                    </Border>
+
+                    <StackPanel Spacing="8">
+                        <TextBlock Text="Mouse" Classes="label"/>
+                        <RadioButton Classes="card" GroupName="mouse" IsChecked="{Binding Activity.IsInvisible}">
+                            <StackPanel Spacing="2">
+                                <TextBlock Text="Invisible (recommended)" Classes="title"/>
+                                <TextBlock Text="Sends a zero-distance move. The pointer stays still." Classes="caption"/>
+                            </StackPanel>
+                        </RadioButton>
+                        <RadioButton Classes="card" GroupName="mouse" IsChecked="{Binding Activity.IsJiggle}">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Small jiggle" Classes="title"/>
+                                    <TextBlock Text="Moves the pointer a little and back, for apps that ignore the invisible kind." Classes="caption"/>
+                                </StackPanel>
+                                <ComboBox Grid.Column="1" MinWidth="88" VerticalAlignment="Center"
+                                          ItemsSource="{Binding Activity.JiggleOptions}" SelectedIndex="{Binding Activity.JiggleIndex}"
+                                          IsEnabled="{Binding Activity.IsJiggle}" AutomationProperties.Name="Jiggle distance"/>
+                            </Grid>
+                        </RadioButton>
+                    </StackPanel>
+
+                    <Border Classes="section">
+                        <StackPanel>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="16,14">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Also press a key" Classes="title"/>
+                                    <TextBlock Text="A key no app uses, for apps that only watch the keyboard." Classes="caption"/>
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" IsChecked="{Binding Activity.KeystrokeEnabled}" OnContent="" OffContent="" MinWidth="0"
+                                              AutomationProperties.Name="Also press a key"/>
+                            </Grid>
+                            <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="12" Margin="16,0,16,14"
+                                  IsVisible="{Binding Activity.KeystrokeEnabled}">
+                                <ComboBox ItemsSource="{Binding Activity.KeyOptions}" SelectedIndex="{Binding Activity.KeyIndex}"
+                                          MinWidth="96" AutomationProperties.Name="Key to press"/>
+                                <ComboBox Grid.Column="1" ItemsSource="{Binding Activity.EveryNthOptions}" SelectedIndex="{Binding Activity.EveryNthIndex}"
+                                          MinWidth="170" AutomationProperties.Name="How often to press it"/>
+                            </Grid>
+                            <Border Classes="rowDivider"/>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="16,14">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Pause while the PC is locked" Classes="title"/>
+                                    <TextBlock Text="Off keeps you Available during meetings with the screen locked." Classes="caption" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" IsChecked="{Binding Activity.PauseWhileLocked}" OnContent="" OffContent="" MinWidth="0"
+                                              AutomationProperties.Name="Pause while the PC is locked"/>
+                            </Grid>
+                            <Border Classes="rowDivider"/>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="16,14">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Pause on low battery" Classes="title"/>
+                                    <TextBlock Text="Lets a laptop sleep when it's unplugged and running low." Classes="caption" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" IsChecked="{Binding Activity.PauseOnLowBattery}" OnContent="" OffContent="" MinWidth="0"
+                                              AutomationProperties.Name="Pause on low battery"/>
+                            </Grid>
+                            <Grid ColumnDefinitions="Auto,*" Margin="16,0,16,14" IsVisible="{Binding Activity.PauseOnLowBattery}">
+                                <ComboBox ItemsSource="{Binding Activity.BatteryOptions}" SelectedIndex="{Binding Activity.BatteryIndex}"
+                                          AutomationProperties.Name="Battery level"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+
+                    <StackPanel Orientation="Horizontal" Spacing="4">
+                        <TextBlock Text="Changes apply straight away." Classes="caption" VerticalAlignment="Center"/>
+                        <Button Classes="link" Content="Reset Activity settings" Command="{Binding ResetActivityCommand}"/>
+                    </StackPanel>
+                </StackPanel>
+
+                <!-- Power -->
+                <StackPanel Spacing="8" IsVisible="{Binding IsPowerPage}">
+                    <TextBlock Text="What KeepAwake does while it's on" Classes="caption" Margin="0,0,0,4"/>
+                    <RadioButton Classes="card" GroupName="mode" IsChecked="{Binding Power.IsStayActive}">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="Stay active" Classes="title"/>
+                            <TextBlock Text="Nudges when you're idle so Teams and Slack show Available, and stops sleep." Classes="caption" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton Classes="card" GroupName="mode" IsChecked="{Binding Power.IsScreenOff}">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="Screen off" Classes="title"/>
+                            <TextBlock Text="Same as Stay active, and turns the display off after each nudge to save power." Classes="caption" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </RadioButton>
+                    <RadioButton Classes="card" GroupName="mode" IsChecked="{Binding Power.IsPowerSave}">
+                        <StackPanel Spacing="2">
+                            <TextBlock Text="Power-save" Classes="title"/>
+                            <TextBlock Text="Only stops sleep, for long downloads or renders. No input is sent, so chat apps show Away." Classes="caption" TextWrapping="Wrap"/>
+                        </StackPanel>
+                    </RadioButton>
+                </StackPanel>
+
+                <!-- Schedule -->
+                <StackPanel Spacing="16" IsVisible="{Binding IsSchedulePage}">
+                    <Border Classes="section">
+                        <StackPanel>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="16,14">
+                                <StackPanel Spacing="2">
+                                    <TextBlock Text="Only nudge during working hours" Classes="title"/>
+                                    <TextBlock Text="Outside these hours KeepAwake waits and your status can go Away." Classes="caption" TextWrapping="Wrap"/>
+                                </StackPanel>
+                                <ToggleSwitch Grid.Column="1" IsChecked="{Binding Schedule.Enabled}" OnContent="" OffContent="" MinWidth="0"
+                                              AutomationProperties.Name="Only nudge during working hours"/>
+                            </Grid>
+                            <StackPanel Margin="16,0,16,16" Spacing="14" IsEnabled="{Binding Schedule.Enabled}">
+                                <StackPanel Orientation="Horizontal" Spacing="16">
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="From" Classes="label"/>
+                                        <TimePicker SelectedTime="{Binding Schedule.StartTimeValue}" MinuteIncrement="15"
+                                                    AutomationProperties.Name="Start time"/>
+                                    </StackPanel>
+                                    <StackPanel Spacing="6">
+                                        <TextBlock Text="To" Classes="label"/>
+                                        <TimePicker SelectedTime="{Binding Schedule.EndTimeValue}" MinuteIncrement="15"
+                                                    AutomationProperties.Name="End time"/>
+                                    </StackPanel>
+                                </StackPanel>
+                                <StackPanel Spacing="6">
+                                    <TextBlock Text="Days" Classes="label"/>
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <ToggleButton Classes="day" Content="Mon" IsChecked="{Binding Schedule.Mon}"/>
+                                        <ToggleButton Classes="day" Content="Tue" IsChecked="{Binding Schedule.Tue}"/>
+                                        <ToggleButton Classes="day" Content="Wed" IsChecked="{Binding Schedule.Wed}"/>
+                                        <ToggleButton Classes="day" Content="Thu" IsChecked="{Binding Schedule.Thu}"/>
+                                        <ToggleButton Classes="day" Content="Fri" IsChecked="{Binding Schedule.Fri}"/>
+                                        <ToggleButton Classes="day" Content="Sat" IsChecked="{Binding Schedule.Sat}"/>
+                                        <ToggleButton Classes="day" Content="Sun" IsChecked="{Binding Schedule.Sun}"/>
+                                    </StackPanel>
+                                </StackPanel>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+
+                <!-- Hotkey -->
+                <v:HotkeyTab IsVisible="{Binding IsHotkeyPage}"/>
+
+                <!-- About -->
+                <StackPanel Spacing="16" IsVisible="{Binding IsAboutPage}">
+                    <Border Classes="section" Padding="16">
+                        <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                            <Image Width="48" Height="48" Source="avares://KeepAwakeTool/Assets/app-icon.png"/>
+                            <StackPanel Grid.Column="1" Spacing="2" VerticalAlignment="Center">
+                                <TextBlock Text="KeepAwake" Classes="title" FontSize="16"/>
+                                <TextBlock Text="{Binding Version}" Classes="caption"/>
+                                <TextBlock Text="Keeps you Available while you step away. Free and open source." Classes="caption"/>
+                            </StackPanel>
+                        </Grid>
+                    </Border>
+                    <Border Classes="section">
+                        <StackPanel>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="16,14">
+                                <TextBlock Text="Log files" Classes="title" VerticalAlignment="Center"/>
+                                <Button Grid.Column="1" Name="OpenLogsButton" Classes="plain" Content="Open log folder"/>
+                            </Grid>
+                            <Border Classes="rowDivider"/>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="16,14">
+                                <TextBlock Text="Settings file" Classes="title" VerticalAlignment="Center"/>
+                                <Button Grid.Column="1" Name="OpenConfigButton" Classes="plain" Content="Open settings folder"/>
+                            </Grid>
+                            <Border Classes="rowDivider"/>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="16,14">
+                                <TextBlock Text="Source code and help" Classes="title" VerticalAlignment="Center"/>
+                                <Button Grid.Column="1" Name="OpenRepoButton" Classes="link" Content="Open on GitHub"/>
+                            </Grid>
+                            <Border Classes="rowDivider"/>
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="16" Margin="16,14">
+                                <TextBlock Text="Welcome screen" Classes="title" VerticalAlignment="Center"/>
+                                <Button Grid.Column="1" Name="ShowWelcomeButton" Classes="plain" Content="Show again"/>
+                            </Grid>
+                        </StackPanel>
+                    </Border>
+                </StackPanel>
+            </StackPanel>
+        </ScrollViewer>
+    </Grid>
 </Window>

@@ -2,173 +2,275 @@ using System;
 using System.Threading.Tasks;
 using Avalonia;
 using Avalonia.Controls;
+using Avalonia.Controls.ApplicationLifetimes;
 using Avalonia.Platform;
 using Avalonia.Threading;
+using KeepAwakeTool.App.Panel;
+using KeepAwakeTool.App.Views;
 using KeepAwakeTool.Core.Activity;
 using KeepAwakeTool.Core.Config;
 using KeepAwakeTool.Core.Diagnostics;
 using KeepAwakeTool.Core.Platform;
 using KeepAwakeTool.Core.Scheduling;
-using KeepAwakeTool.App.Views;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace KeepAwakeTool.App.Tray;
 
-public sealed class TrayIconController
+/// <summary>
+/// Owns the tray icon. Left-click opens the quick panel; right-click shows a short menu.
+/// </summary>
+public sealed class TrayIconController : ITrayPanelActions
 {
+    // A click on the tray icon first deactivates (hides) the open panel. Without this guard
+    // the same click would immediately show it again.
+    private static readonly TimeSpan ReopenGuard = TimeSpan.FromMilliseconds(300);
+
     private readonly IServiceProvider _sp;
     private TrayIcon? _tray;
     private SettingsWindow? _settingsWindow;
+    private FirstRunWindow? _firstRunWindow;
+    private TrayPanelWindow? _panel;
+    private TrayPanelViewModel? _panelVm;
+    private NativeMenuItem? _onItem;
     private NativeMenuItem? _pauseItem;
-    private NativeMenuItem? _s1Item;
-    private NativeMenuItem? _s3Item;
     private bool _remote;
     private DispatcherTimer? _tooltipTimer;
     private bool _flashing;
+    private bool _lightTaskbar = true;
 
     public TrayIconController(IServiceProvider sp) => _sp = sp;
 
-    public void Initialize()
+    private Scheduler Scheduler => _sp.GetRequiredService<Scheduler>();
+    private AppConfig Config => _sp.GetRequiredService<Func<AppConfig>>()();
+
+    /// <param name="startKeepingAwake">False on first run, so nothing happens until the user chooses.</param>
+    public void Initialize(bool startKeepingAwake = true)
     {
-        var scheduler = _sp.GetRequiredService<Scheduler>();
-        scheduler.StateChanged += (_, state) => Dispatcher.UIThread.Post(() => UpdateIcon(state));
+        var scheduler = Scheduler;
+        scheduler.StateChanged += (_, _) => Dispatcher.UIThread.Post(OnStateChanged);
 
         _remote = _sp.GetRequiredService<ISessionInfo>().IsRemoteSession;
         if (_remote)
-        {
-            var logger = _sp.GetRequiredService<FileLogger>();
-            logger.Log("INFO", "Remote session detected — S1 display-off is not meaningful over RDP");
-        }
+            _sp.GetRequiredService<FileLogger>().Log("INFO", "Remote session detected — display-off is not meaningful over RDP");
+
+        _lightTaskbar = TaskbarTheme.IsLight();
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged += OnUserPreferenceChanged;
 
         _tray = new TrayIcon
         {
-            ToolTipText = "KeepAwakeTool — Stopped",
+            ToolTipText = "KeepAwake",
             IsVisible = true,
             Menu = BuildMenu()
         };
-        _tray.Clicked += (_, _) => Dispatcher.UIThread.Post(OpenSettings);
+        _tray.Clicked += (_, _) => Dispatcher.UIThread.Post(TogglePanel);
         TrayIcon.SetIcons(Application.Current!, new TrayIcons { _tray });
-        SyncPowerChecks(_sp.GetRequiredService<Func<AppConfig>>()());
-        _sp.GetRequiredService<ConfigurationStore>().Changed +=
-            (_, cfg) => Dispatcher.UIThread.Post(() => SyncPowerChecks(cfg));
-        UpdateIcon(scheduler.State);
+
+        _panelVm = new TrayPanelViewModel(this, Snapshot);
+        _panel = new TrayPanelWindow(_panelVm);
+
+        OnStateChanged();
 
         _tooltipTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(1) };
         _tooltipTimer.Tick += (_, _) => RefreshTooltip();
         _tooltipTimer.Start();
 
-        _sp.GetRequiredService<KeepAwakeTool.Core.Activity.ActivityEngine>().Injected +=
+        _sp.GetRequiredService<ActivityEngine>().Injected +=
             () => Dispatcher.UIThread.Post(FlashHeartbeat);
 
-        scheduler.Start();
+        if (startKeepingAwake) scheduler.Start();
+    }
+
+    public void Shutdown()
+    {
+        Microsoft.Win32.SystemEvents.UserPreferenceChanged -= OnUserPreferenceChanged;
+        _tooltipTimer?.Stop();
+        if (_tray is not null) _tray.IsVisible = false;
+    }
+
+    /// <summary>One consistent snapshot of everything the panel shows.</summary>
+    public PanelInputs Snapshot()
+    {
+        var s = Scheduler;
+        var engine = _sp.GetRequiredService<ActivityEngine>();
+        return new PanelInputs(
+            s.State,
+            s.PauseReason,
+            Config,
+            _sp.GetRequiredService<IIdleMonitor>().TimeSinceLastUserInput(),
+            _sp.GetRequiredService<IClock>().LocalNow,
+            s.ActiveTimer,
+            s.TimerStartedAt,
+            s.StopAt,
+            engine.LastBlockedAt,
+            s.IsWithinWorkingHours,
+            _sp.GetRequiredService<ISystemConditions>().Battery);
     }
 
     private NativeMenu BuildMenu()
     {
         var menu = new NativeMenu();
+        var open = new NativeMenuItem("Open KeepAwake");
+        open.Click += (_, _) => Dispatcher.UIThread.Post(ShowPanel);
+        menu.Add(open);
+        menu.Add(new NativeMenuItemSeparator());
+        _onItem = new NativeMenuItem("Turn off");
+        _onItem.Click += (_, _) => Dispatcher.UIThread.Post(() => SetOn(Scheduler.State == EngineState.Stopped));
+        menu.Add(_onItem);
         _pauseItem = new NativeMenuItem("Pause");
-        _pauseItem.Click += (_, _) => Avalonia.Threading.Dispatcher.UIThread.Post(
-            () => _sp.GetRequiredService<Scheduler>().TogglePause());
+        _pauseItem.Click += (_, _) => Dispatcher.UIThread.Post(() => Scheduler.TogglePause());
         menu.Add(_pauseItem);
         menu.Add(new NativeMenuItemSeparator());
-        _s1Item = new NativeMenuItem("Force display off (S1)") { ToggleType = MenuItemToggleType.CheckBox };
-        _s1Item.Click += (_, _) => Dispatcher.UIThread.Post(() => TogglePower(s1: true));
-        menu.Add(_s1Item);
-        _s3Item = new NativeMenuItem("Power-Save Mode (S3)") { ToggleType = MenuItemToggleType.CheckBox };
-        _s3Item.Click += (_, _) => Dispatcher.UIThread.Post(() => TogglePower(s1: false));
-        menu.Add(_s3Item);
-        menu.Add(new NativeMenuItemSeparator());
         var settings = new NativeMenuItem("Settings…");
-        settings.Click += (_, _) => OpenSettings();
+        settings.Click += (_, _) => Dispatcher.UIThread.Post(OpenSettings);
         menu.Add(settings);
-        menu.Add(new NativeMenuItemSeparator());
         var quit = new NativeMenuItem("Quit");
-        quit.Click += (_, _) => { (Application.Current?.ApplicationLifetime as Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime)?.Shutdown(); };
+        quit.Click += (_, _) => Dispatcher.UIThread.Post(Quit);
         menu.Add(quit);
         return menu;
     }
 
-    public void ShowSettings() => OpenSettings();
+    // ---- ITrayPanelActions ----
 
-    private void OpenSettings()
+    public void SetOn(bool on)
+    {
+        if (on) Scheduler.TurnOn(Scheduler.ActiveTimer ?? QuickTimer.NoLimit);
+        else Scheduler.Stop();
+    }
+
+    public void SetMode(KeepAwakeMode mode)
+    {
+        var cfg = Config;
+        var power = KeepAwakeModes.Apply(cfg.Power, mode);
+        if (power == cfg.Power) return;
+        var next = cfg with { Power = power };
+        _sp.GetRequiredService<ConfigurationStore>().Save(next);
+        Scheduler.ApplyConfig(next);
+    }
+
+    public void PickTimer(QuickTimer timer) => Scheduler.TurnOn(timer);
+
+    public void OpenSettings()
+    {
+        _panel?.HidePanel();
+        ShowSettings();
+    }
+
+    public void Quit()
+    {
+        _panel?.HidePanel();
+        (Application.Current?.ApplicationLifetime as IClassicDesktopStyleApplicationLifetime)?.Shutdown();
+    }
+
+    // ---- Windows ----
+
+    public void ShowSettings(string? page = null)
     {
         if (_settingsWindow is null || !_settingsWindow.IsVisible)
         {
-            _settingsWindow = new SettingsWindow(_sp);
+            _settingsWindow = new SettingsWindow(_sp, page);
             _settingsWindow.Show();
         }
         else
         {
+            if (page is not null) _settingsWindow.ShowPage(page);
             _settingsWindow.Activate();
         }
     }
 
-    private void TogglePower(bool s1)
+    public void ShowFirstRun()
     {
-        var cfg = _sp.GetRequiredService<Func<AppConfig>>()();
-        var store = _sp.GetRequiredService<ConfigurationStore>();
-        var power = s1
-            ? cfg.Power with { ForceDisplayOffAfterInjection = !cfg.Power.ForceDisplayOffAfterInjection }
-            : cfg.Power with { PowerSaveMode = !cfg.Power.PowerSaveMode };
-        store.Save(cfg with { Power = power });
-        SyncPowerChecks(cfg with { Power = power });
+        if (_firstRunWindow is { IsVisible: true })
+        {
+            _firstRunWindow.Activate();
+            return;
+        }
+        _firstRunWindow = new FirstRunWindow(_sp, this);
+        _firstRunWindow.Show();
     }
 
-    private void SyncPowerChecks(AppConfig cfg)
+    public void ShowPanel() => _panel?.ShowPanel();
+
+    private void TogglePanel()
     {
-        if (_s1Item is not null) _s1Item.IsChecked = cfg.Power.ForceDisplayOffAfterInjection;
-        if (_s3Item is not null) _s3Item.IsChecked = cfg.Power.PowerSaveMode;
+        if (_panel is null) return;
+        if (_panel.IsVisible) { _panel.HidePanel(); return; }
+        if (DateTime.UtcNow - _panel.LastHiddenUtc < ReopenGuard) return;
+        _panel.ShowPanel();
     }
 
-    private string ComposeTrayTooltip()
+    // ---- Icon and tooltip ----
+
+    private void OnStateChanged()
     {
-        var scheduler = _sp.GetRequiredService<Scheduler>();
-        var cfg = _sp.GetRequiredService<Func<AppConfig>>()();
-        var idle = _sp.GetRequiredService<IIdleMonitor>().TimeSinceLastUserInput();
-        return "KeepAwakeTool — " + StatusText.Build(
-                   scheduler.State,
-                   cfg.Power.ForceDisplayOffAfterInjection,
-                   cfg.Power.PowerSaveMode,
-                   cfg.Activity.IntervalSeconds,
-                   idle)
-               + (_remote ? " · RDP: display-off limited" : "");
+        UpdateIcon();
+        var state = Scheduler.State;
+        if (_onItem is not null) _onItem.Header = state == EngineState.Stopped ? "Turn on" : "Turn off";
+        if (_pauseItem is not null)
+        {
+            _pauseItem.Header = state == EngineState.Paused && Scheduler.PauseReason == PauseReason.User ? "Resume" : "Pause";
+            _pauseItem.IsEnabled = state != EngineState.Stopped;
+        }
+        _panelVm?.Refresh();
     }
 
-    private void UpdateIcon(EngineState state)
+    private void OnUserPreferenceChanged(object? sender, Microsoft.Win32.UserPreferenceChangedEventArgs e)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            var light = TaskbarTheme.IsLight();
+            if (light == _lightTaskbar) return;
+            _lightTaskbar = light;
+            UpdateIcon();
+        });
+    }
+
+    public static string IconAsset(EngineState state, bool lightTaskbar)
+    {
+        var name = state switch
+        {
+            EngineState.Running => "running",
+            EngineState.Paused => "paused",
+            EngineState.PowerSave => "powersave",
+            _ => "stopped"
+        };
+        return $"avares://KeepAwakeTool/Tray/Assets/tray-{name}-{(lightTaskbar ? "light" : "dark")}.ico";
+    }
+
+    private void SetIcon(string asset)
     {
         if (_tray is null) return;
-        var asset = state switch
-        {
-            EngineState.Running   => "avares://KeepAwakeTool/Tray/Assets/icon-running.ico",
-            EngineState.Paused    => "avares://KeepAwakeTool/Tray/Assets/icon-paused.ico",
-            EngineState.PowerSave => "avares://KeepAwakeTool/Tray/Assets/icon-powersave.ico",
-            _                     => "avares://KeepAwakeTool/Tray/Assets/icon-stopped.ico"
-        };
         using var stream = AssetLoader.Open(new Uri(asset));
         _tray.Icon = new WindowIcon(stream);
-        _tray.ToolTipText = ComposeTrayTooltip();
-        if (_pauseItem is not null)
-            _pauseItem.Header = state == EngineState.Paused ? "Resume" : "Pause";
+    }
+
+    private void UpdateIcon()
+    {
+        if (_tray is null) return;
+        SetIcon(IconAsset(Scheduler.State, _lightTaskbar));
+        RefreshTooltip();
     }
 
     private void RefreshTooltip()
     {
         if (_tray is null) return;
-        _tray.ToolTipText = ComposeTrayTooltip();
+        var view = PanelView.Build(Snapshot());
+        var tip = $"KeepAwake: {view.StatusLabel}";
+        if (view.Subtitle.Length > 0) tip += $" · {view.Subtitle}";
+        if (_remote) tip += " · Remote session";
+        // Windows cuts tray tooltips at 127 characters.
+        _tray.ToolTipText = tip.Length > 120 ? tip[..120] : tip;
     }
 
     private async void FlashHeartbeat()
     {
         if (_tray is null || _flashing) return;
-        var cfg = _sp.GetRequiredService<Func<AppConfig>>()();
-        if (!cfg.Ui.ShowHeartbeatAnimation) return;
+        if (!Config.Ui.ShowHeartbeatAnimation) return;
         _flashing = true;
         try
         {
-            using (var s = AssetLoader.Open(new Uri("avares://KeepAwakeTool/Tray/Assets/icon-heartbeat.ico")))
-                _tray.Icon = new WindowIcon(s);
+            SetIcon($"avares://KeepAwakeTool/Tray/Assets/tray-heartbeat-{(_lightTaskbar ? "light" : "dark")}.ico");
             await Task.Delay(160);
-            UpdateIcon(_sp.GetRequiredService<Scheduler>().State);
+            UpdateIcon();
         }
         finally { _flashing = false; }
     }

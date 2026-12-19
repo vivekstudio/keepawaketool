@@ -15,6 +15,10 @@ public static class ConfigClamping
             {
                 EveryNthCycle = Clamp(input.Activity.Keystroke.EveryNthCycle, 1, 10)
             }
+        },
+        Power = input.Power with
+        {
+            LowBatteryPercent = Clamp(input.Power.LowBatteryPercent, 5, 50)
         }
     };
 

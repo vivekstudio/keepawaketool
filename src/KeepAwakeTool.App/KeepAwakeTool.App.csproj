@@ -6,9 +6,11 @@
     <AssemblyName>KeepAwakeTool</AssemblyName>
     <ApplicationManifest>app.manifest</ApplicationManifest>
     <UseAvalonia>true</UseAvalonia>
+    <ApplicationIcon>Assets\app.ico</ApplicationIcon>
   </PropertyGroup>
   <ItemGroup>
     <AvaloniaResource Include="Tray/Assets/*.ico" />
+    <AvaloniaResource Include="Assets/*" />
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="..\KeepAwakeTool.Core\KeepAwakeTool.Core.csproj" />
