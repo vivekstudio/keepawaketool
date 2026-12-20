@@ -69,6 +69,8 @@ public sealed class TrayIconController : ITrayPanelActions
             IsVisible = true,
             Menu = BuildMenu()
         };
+        // A template icon takes the menu bar's own colour, so it stays visible on any wallpaper.
+        if (PlatformText.IsMac) MacOSProperties.SetIsTemplateIcon(_tray, true);
         _tray.Clicked += (_, _) => Dispatcher.UIThread.Post(TogglePanel);
         TrayIcon.SetIcons(Application.Current!, new TrayIcons { _tray });
 
@@ -267,9 +269,15 @@ public sealed class TrayIconController : ITrayPanelActions
         return TrayAsset(name, lightTaskbar);
     }
 
-    /// <summary>Windows takes a multi-size .ico; the macOS menu bar takes a 36 px PNG.</summary>
-    private static string TrayAsset(string name, bool light) =>
-        $"avares://KeepAwakeTool/Tray/Assets/tray-{name}-{(light ? "light" : "dark")}.{(PlatformText.IsMac ? "png" : "ico")}";
+    /// <summary>
+    /// Windows takes a multi-size coloured .ico picked for a light or dark taskbar. The macOS
+    /// menu bar takes a black template PNG that macOS draws white or black to match the bar.
+    /// </summary>
+    public static string TrayAsset(string name, bool light, bool mac) => mac
+        ? $"avares://KeepAwakeTool/Tray/Assets/tray-{name}-mac.png"
+        : $"avares://KeepAwakeTool/Tray/Assets/tray-{name}-{(light ? "light" : "dark")}.ico";
+
+    private static string TrayAsset(string name, bool light) => TrayAsset(name, light, PlatformText.IsMac);
 
     private void SetIcon(string asset)
     {

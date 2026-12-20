@@ -1,4 +1,7 @@
 using System;
+using System.Threading;
+using System.Threading.Tasks;
+using KeepAwakeTool.Core.Platform;
 using FluentAssertions;
 using KeepAwakeTool.Platform.Mac;
 using Xunit;
@@ -34,6 +37,48 @@ public class MacNativeCallsTests
     {
         if (!OperatingSystem.IsMacOS()) return;
         var act = () => MacAccessibility.IsTrusted();
+        act.Should().NotThrow();
+    }
+
+    // v1.0.1 froze at Quit: stopping a run loop thread whose loop had already ended touched
+    // freed memory. Each of these does what Quit does and must finish within 10 seconds.
+
+    [Fact]
+    public void Sleep_and_wake_events_start_and_stop_cleanly()
+    {
+        if (!OperatingSystem.IsMacOS()) return;
+        var finished = Task.Run(() =>
+        {
+            var events = new MacSystemPowerEvents();
+            events.Start();
+            Thread.Sleep(300);
+            events.Stop();
+            events.Dispose();
+        }).Wait(TimeSpan.FromSeconds(10));
+        finished.Should().BeTrue("stopping must not hang");
+    }
+
+    [Fact]
+    public void Hotkey_service_disposes_cleanly_after_its_thread_has_finished()
+    {
+        if (!OperatingSystem.IsMacOS()) return;
+        var finished = Task.Run(() =>
+        {
+            var hk = new MacGlobalHotkeyService();
+            hk.TryRegister(Hotkey.Parse("Ctrl+Alt+F15"), () => { });
+            // The hotkey thread's run loop has no sources, so the thread ends almost at once.
+            Thread.Sleep(500);
+            hk.Dispose();
+        }).Wait(TimeSpan.FromSeconds(10));
+        finished.Should().BeTrue("Dispose must not hang");
+    }
+
+    [Fact]
+    public void Power_assertion_turns_on_and_off()
+    {
+        if (!OperatingSystem.IsMacOS()) return;
+        var pm = new MacPowerManager();
+        var act = () => { pm.KeepSystemAwake(true); pm.KeepSystemAwake(false); };
         act.Should().NotThrow();
     }
 }

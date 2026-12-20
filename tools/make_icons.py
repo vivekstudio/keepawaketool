@@ -164,7 +164,7 @@ def app_icon(size):
     return img.resize((size, size), Image.LANCZOS)
 
 
-def tray_icon(state, colour, size):
+def tray_icon(state, colour, size, template=False):
     big = size * SS
     img = Image.new("RGBA", (big, big), (0, 0, 0, 0))
     dr = ImageDraw.Draw(img)
@@ -176,7 +176,8 @@ def tray_icon(state, colour, size):
     else:
         if state == "heartbeat":
             fill(dr, TRAY_EYE, s, c)
-            circle(dr, 12, 12, 3.6, s, (255, 255, 255, 255))
+            # Template icons (macOS) use only the alpha channel, so cut the pupil out there.
+            circle(dr, 12, 12, 3.6, s, (0, 0, 0, 0) if template else (255, 255, 255, 255))
         else:
             stroke(dr, TRAY_EYE, s, w, c)
         if state == "running":
@@ -213,10 +214,12 @@ def main():
         for theme, colour in (("light", light), ("dark", dark)):
             frames = [tray_icon(state, colour, n) for n in TRAY_SIZES]
             save_ico(frames, os.path.join(tray, f"tray-{state}-{theme}.ico"))
-            # macOS menu bar takes a PNG.
-            tray_icon(state, colour, MAC_TRAY_SIZE).save(os.path.join(tray, f"tray-{state}-{theme}.png"))
             if theme == "light":
                 frames[-1].save(f"/tmp/preview-{state}-{theme}.png")
+        # macOS menu bar: one black template PNG per state. macOS draws it white or black
+        # to match the menu bar, so it stays visible on any wallpaper; the shape shows the state.
+        tray_icon(state, (0, 0, 0), MAC_TRAY_SIZE, template=True).save(
+            os.path.join(tray, f"tray-{state}-mac.png"))
 
 
 if __name__ == "__main__":
