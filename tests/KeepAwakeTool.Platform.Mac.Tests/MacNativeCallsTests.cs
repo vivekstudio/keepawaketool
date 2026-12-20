@@ -44,33 +44,35 @@ public class MacNativeCallsTests
     // freed memory. Each of these does what Quit does and must finish within 10 seconds.
 
     [Fact]
-    public void Sleep_and_wake_events_start_and_stop_cleanly()
+    public async Task Sleep_and_wake_events_start_and_stop_cleanly()
     {
         if (!OperatingSystem.IsMacOS()) return;
-        var finished = Task.Run(() =>
+        var work = Task.Run(() =>
         {
             var events = new MacSystemPowerEvents();
             events.Start();
             Thread.Sleep(300);
             events.Stop();
             events.Dispose();
-        }).Wait(TimeSpan.FromSeconds(10));
-        finished.Should().BeTrue("stopping must not hang");
+        });
+        (await Task.WhenAny(work, Task.Delay(TimeSpan.FromSeconds(10)))).Should().BeSameAs(work, "stopping must not hang");
+        await work;
     }
 
     [Fact]
-    public void Hotkey_service_disposes_cleanly_after_its_thread_has_finished()
+    public async Task Hotkey_service_disposes_cleanly_after_its_thread_has_finished()
     {
         if (!OperatingSystem.IsMacOS()) return;
-        var finished = Task.Run(() =>
+        var work = Task.Run(() =>
         {
             var hk = new MacGlobalHotkeyService();
             hk.TryRegister(Hotkey.Parse("Ctrl+Alt+F15"), () => { });
             // The hotkey thread's run loop has no sources, so the thread ends almost at once.
             Thread.Sleep(500);
             hk.Dispose();
-        }).Wait(TimeSpan.FromSeconds(10));
-        finished.Should().BeTrue("Dispose must not hang");
+        });
+        (await Task.WhenAny(work, Task.Delay(TimeSpan.FromSeconds(10)))).Should().BeSameAs(work, "Dispose must not hang");
+        await work;
     }
 
     [Fact]
