@@ -5,7 +5,8 @@ using KeepAwakeTool.Platform.Mac.Interop;
 namespace KeepAwakeTool.Platform.Mac;
 
 /// <summary>
-/// Login-item registration via SMAppService.mainApp (macOS 13+; baseline here is 14+).
+/// Login-item registration via SMAppService.mainApp, which Objective-C calls
+/// <c>+[SMAppService mainAppService]</c> (macOS 13+; baseline here is 14+).
 /// SMAppServiceStatus: 0 = NotRegistered, 1 = Enabled, 2 = RequiresApproval, 3 = NotFound.
 /// </summary>
 public sealed class MacAutoStartManager : IAutoStartManager
@@ -25,7 +26,8 @@ public sealed class MacAutoStartManager : IAutoStartManager
     {
         if (!_loaded.Value) return IntPtr.Zero;
         var cls = ObjC.objc_getClass("SMAppService");
-        return cls == IntPtr.Zero ? IntPtr.Zero : ObjC.Send(cls, "mainApp");
+        // Swift's "mainApp" is "mainAppService" in Objective-C. Sending "mainApp" crashed v1.0.0.
+        return ObjC.RespondsTo(cls, "mainAppService") ? ObjC.Send(cls, "mainAppService") : IntPtr.Zero;
     }
 
     public bool IsEnabled
@@ -33,7 +35,7 @@ public sealed class MacAutoStartManager : IAutoStartManager
         get
         {
             var svc = MainAppService();
-            if (svc == IntPtr.Zero) return false;
+            if (!ObjC.RespondsTo(svc, "status")) return false;
             return ObjC.SendLong(svc, "status") == 1; // SMAppServiceStatusEnabled
         }
     }
@@ -41,14 +43,17 @@ public sealed class MacAutoStartManager : IAutoStartManager
     public void Enable()
     {
         var svc = MainAppService();
-        if (svc == IntPtr.Zero) { _log?.Invoke("ERROR", "SMAppService unavailable"); return; }
-        ObjC.SendPtr(svc, "registerAndReturnError:", IntPtr.Zero);
+        if (!ObjC.RespondsTo(svc, "registerAndReturnError:")) { _log?.Invoke("ERROR", "SMAppService unavailable"); return; }
+        // Fails when the app runs from a translocated or unsigned location, e.g. straight from Downloads.
+        if (!ObjC.SendBoolPtr(svc, "registerAndReturnError:", IntPtr.Zero))
+            _log?.Invoke("WARN", "Could not add KeepAwake to Login Items (move it to Applications and try again)");
     }
 
     public void Disable()
     {
         var svc = MainAppService();
-        if (svc == IntPtr.Zero) { _log?.Invoke("ERROR", "SMAppService unavailable"); return; }
-        ObjC.SendPtr(svc, "unregisterAndReturnError:", IntPtr.Zero);
+        if (!ObjC.RespondsTo(svc, "unregisterAndReturnError:")) { _log?.Invoke("ERROR", "SMAppService unavailable"); return; }
+        if (!ObjC.SendBoolPtr(svc, "unregisterAndReturnError:", IntPtr.Zero))
+            _log?.Invoke("WARN", "Could not remove KeepAwake from Login Items");
     }
 }

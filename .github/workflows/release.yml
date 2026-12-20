@@ -94,6 +94,8 @@ jobs:
           dotnet publish src/KeepAwakeTool.App -c Release -f net10.0 -r osx-arm64 --self-contained \
             -p:EnableWindowsTargeting=true -p:Version="${{ needs.check.outputs.version }}" -o publish-mac/
       - run: packaging/macos/make-app.sh publish-mac "${{ needs.check.outputs.version }}" KeepAwakeTool-macos-arm64.zip
+      - name: Start the app and check it keeps running
+        run: packaging/macos/smoke-launch.sh KeepAwakeTool-macos-arm64.zip 20
       - uses: actions/upload-artifact@v4
         with:
           name: release-macos
