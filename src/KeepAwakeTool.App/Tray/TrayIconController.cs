@@ -38,6 +38,9 @@ public sealed class TrayIconController : ITrayPanelActions
     private bool _flashing;
     private bool _lightTaskbar = true;
     private bool _canInject = true;
+    // Set at Quit. Work posted to the UI thread before Quit can still run after it, and the
+    // native tray icon is gone by then, so every icon and tooltip update checks this first.
+    private bool _shutDown;
 
     public TrayIconController(IServiceProvider sp) => _sp = sp;
 
@@ -69,6 +72,8 @@ public sealed class TrayIconController : ITrayPanelActions
             IsVisible = true,
             Menu = BuildMenu()
         };
+        // A template icon takes the menu bar's own colour, so it stays visible on any wallpaper.
+        if (PlatformText.IsMac) MacOSProperties.SetIsTemplateIcon(_tray, true);
         _tray.Clicked += (_, _) => Dispatcher.UIThread.Post(TogglePanel);
         TrayIcon.SetIcons(Application.Current!, new TrayIcons { _tray });
 
@@ -94,8 +99,20 @@ public sealed class TrayIconController : ITrayPanelActions
 #else
         if (Application.Current?.PlatformSettings is { } ps) ps.ColorValuesChanged -= OnColorValuesChanged;
 #endif
+        _shutDown = true;
         _tooltipTimer?.Stop();
-        if (_tray is not null) _tray.IsVisible = false;
+        _panel?.HidePanel();
+        if (_tray is not null)
+        {
+            // Avalonia may already have released the native icon during shutdown.
+            try
+            {
+                _tray.IsVisible = false;
+                _tray.Dispose();
+            }
+            catch (ObjectDisposedException) { }
+            _tray = null;
+        }
     }
 
     /// <summary>One consistent snapshot of everything the panel shows.</summary>
@@ -214,6 +231,7 @@ public sealed class TrayIconController : ITrayPanelActions
 
     private void OnStateChanged()
     {
+        if (_shutDown) return;
         UpdateIcon();
         var state = Scheduler.State;
         if (_onItem is not null) _onItem.Header = state == EngineState.Stopped ? "Turn on" : "Turn off";
@@ -227,6 +245,7 @@ public sealed class TrayIconController : ITrayPanelActions
 
     private void OnTick()
     {
+        if (_shutDown) return;
         // macOS: Accessibility can be granted or revoked at any time, with no event for it.
         var can = Gate.CanInjectInput;
         if (can != _canInject)
@@ -249,6 +268,7 @@ public sealed class TrayIconController : ITrayPanelActions
 
     private void RecheckBarTheme()
     {
+        if (_shutDown) return;
         var light = TaskbarTheme.IsLight();
         if (light == _lightTaskbar) return;
         _lightTaskbar = light;
@@ -267,13 +287,19 @@ public sealed class TrayIconController : ITrayPanelActions
         return TrayAsset(name, lightTaskbar);
     }
 
-    /// <summary>Windows takes a multi-size .ico; the macOS menu bar takes a 36 px PNG.</summary>
-    private static string TrayAsset(string name, bool light) =>
-        $"avares://KeepAwakeTool/Tray/Assets/tray-{name}-{(light ? "light" : "dark")}.{(PlatformText.IsMac ? "png" : "ico")}";
+    /// <summary>
+    /// Windows takes a multi-size coloured .ico picked for a light or dark taskbar. The macOS
+    /// menu bar takes a black template PNG that macOS draws white or black to match the bar.
+    /// </summary>
+    public static string TrayAsset(string name, bool light, bool mac) => mac
+        ? $"avares://KeepAwakeTool/Tray/Assets/tray-{name}-mac.png"
+        : $"avares://KeepAwakeTool/Tray/Assets/tray-{name}-{(light ? "light" : "dark")}.ico";
+
+    private static string TrayAsset(string name, bool light) => TrayAsset(name, light, PlatformText.IsMac);
 
     private void SetIcon(string asset)
     {
-        if (_tray is null) return;
+        if (_tray is null || _shutDown) return;
         using var stream = AssetLoader.Open(new Uri(asset));
         _tray.Icon = new WindowIcon(stream);
     }
@@ -288,7 +314,7 @@ public sealed class TrayIconController : ITrayPanelActions
 
     private void RefreshTooltip()
     {
-        if (_tray is null) return;
+        if (_tray is null || _shutDown) return;
         var view = PanelView.Build(Snapshot());
         var tip = $"KeepAwake: {view.StatusLabel}";
         if (view.Subtitle.Length > 0) tip += $" · {view.Subtitle}";
@@ -300,7 +326,7 @@ public sealed class TrayIconController : ITrayPanelActions
 
     private async void FlashHeartbeat()
     {
-        if (_tray is null || _flashing) return;
+        if (_tray is null || _flashing || _shutDown) return;
         if (!Config.Ui.ShowHeartbeatAnimation || !_canInject) return;
         _flashing = true;
         try

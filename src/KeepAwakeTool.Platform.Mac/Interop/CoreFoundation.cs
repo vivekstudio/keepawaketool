@@ -11,6 +11,15 @@ internal static class CoreFoundation
     internal static extern void CFRelease(IntPtr cf);
 
     [DllImport(Lib)]
+    internal static extern IntPtr CFRetain(IntPtr cf);
+
+    [DllImport(Lib)]
+    internal static extern void CFRunLoopWakeUp(IntPtr rl);
+
+    [DllImport(Lib)]
+    internal static extern void CFRunLoopRemoveSource(IntPtr rl, IntPtr source, IntPtr mode);
+
+    [DllImport(Lib)]
     internal static extern IntPtr CFStringCreateWithCString(IntPtr alloc,
         [MarshalAs(UnmanagedType.LPUTF8Str)] string cStr, uint encoding);
 

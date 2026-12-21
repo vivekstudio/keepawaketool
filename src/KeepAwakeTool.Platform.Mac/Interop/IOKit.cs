@@ -22,19 +22,20 @@ internal static class IOKit
     [DllImport(Lib)]
     internal static extern int IOPMAssertionRelease(uint assertionID);
 
+    // io_connect_t and io_object_t are 32-bit Mach port names, so they are uint here.
     // Power source / sleep notifications. Kept as a delegate; callers GC-root
     // the instance and pass Marshal.GetFunctionPointerForDelegate(...) as IntPtr.
     internal delegate void IOServiceInterestCallback(IntPtr refcon, IntPtr service, uint messageType, IntPtr messageArgument);
 
     [DllImport(Lib)]
-    internal static extern IntPtr IORegisterForSystemPower(IntPtr refcon, out IntPtr thePortRef,
-        IntPtr callback, out IntPtr notifier);
+    internal static extern uint IORegisterForSystemPower(IntPtr refcon, out IntPtr thePortRef,
+        IntPtr callback, out uint notifier);
 
     [DllImport(Lib)]
     internal static extern IntPtr IONotificationPortGetRunLoopSource(IntPtr notify);
 
     [DllImport(Lib)]
-    internal static extern int IODeregisterForSystemPower(ref IntPtr notifier);
+    internal static extern int IODeregisterForSystemPower(ref uint notifier);
 
     // IODeregisterForSystemPower releases the notifier object but NOT the
     // notification port itself, and does NOT close the connection. Callers must
@@ -44,10 +45,10 @@ internal static class IOKit
     internal static extern void IONotificationPortDestroy(IntPtr notify);
 
     [DllImport(Lib)]
-    internal static extern int IOServiceClose(IntPtr connect);
+    internal static extern int IOServiceClose(uint connect);
 
     [DllImport(Lib)]
-    internal static extern void IOAllowPowerChange(IntPtr kernPort, IntPtr notificationID);
+    internal static extern void IOAllowPowerChange(uint kernPort, IntPtr notificationID);
 
     // Power sources (IOPowerSources.h). Both Copy calls follow the Create rule.
     [DllImport(Lib)]

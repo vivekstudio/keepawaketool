@@ -134,6 +134,20 @@ public partial class App : Application
                 (Services.GetRequiredService<IGlobalHotkeyService>() as IDisposable)?.Dispose();
             };
 
+            // CI smoke test hook: quit through the same path as the Quit button after N seconds.
+            if (int.TryParse(Environment.GetEnvironmentVariable("KEEPAWAKE_SMOKE_QUIT_AFTER"), out var quitAfter)
+                && quitAfter > 0)
+            {
+                var quitTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(quitAfter) };
+                quitTimer.Tick += (_, _) =>
+                {
+                    quitTimer.Stop();
+                    _log?.Log("INFO", "Smoke test: quitting");
+                    Tray?.Quit();
+                };
+                quitTimer.Start();
+            }
+
             _log.Log("INFO", "Initialization complete");
         }
         base.OnFrameworkInitializationCompleted();
