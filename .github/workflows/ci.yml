@@ -53,6 +53,7 @@ jobs:
         with:
           name: KeepAwakeTool-win-x64
           path: publish/
+          retention-days: 1
 
   publish-macos:
     name: macOS test build
@@ -71,3 +72,4 @@ jobs:
         with:
           name: KeepAwakeTool-macos-arm64
           path: KeepAwakeTool-macos-arm64.zip
+          retention-days: 1

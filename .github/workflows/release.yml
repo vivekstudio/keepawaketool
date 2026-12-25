@@ -76,6 +76,7 @@ jobs:
         with:
           name: release-windows
           path: KeepAwakeTool-win-x64.zip
+          retention-days: 1
 
   macos:
     needs: check
@@ -100,6 +101,7 @@ jobs:
         with:
           name: release-macos
           path: KeepAwakeTool-macos-arm64.zip
+          retention-days: 1
 
   release:
     needs: [check, windows, macos]
